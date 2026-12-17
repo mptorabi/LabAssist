@@ -1,0 +1,26 @@
+<p>
+    A chart needs at least two results classified as <strong>Numeric</strong> with supported plain decimal values.
+    The test, unit, specimen, laboratory and reported reference range must match exactly, including case and spaces.
+    Unit, specimen and laboratory are required. Two empty reference ranges can match.
+    All results in this review remain in the tables.
+</p>
+<p>
+    <strong>Charts have independent value and date scales.</strong> Do not compare heights or slopes across charts.
+    Matching labels do not establish equivalent methods or clinical comparability.
+</p>
+{% if not perms.labs.view_labreport %}
+    <p class="subtitle">Specimen and laboratory labels are hidden without report access. They still separate groups.</p>
+{% endif %}
+<details>
+    <summary>How to read the charts</summary>
+    <p>
+        Each dot represents one observation on its test date, not the report issue date.
+        Points are not connected or averaged. Same-day observations may overlap.
+        Value axes use observed values and may not start at zero.
+    </p>
+    <p>
+        Patient profile context is not applied to historical results. No unit conversion,
+        normalization, reference-range inference, correlation or diagnosis is performed.
+        A rise or fall alone does not indicate improvement or deterioration.
+    </p>
+</details>

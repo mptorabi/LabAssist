@@ -1,11 +1,9 @@
 """Read-only small-multiple charts; no clinical or unit equivalence inference."""
-from collections import defaultdict
-
 from django import forms
 from django.contrib.auth.decorators import login_required, permission_required
 from django.shortcuts import get_object_or_404, render
 
-from labs.history import build_history
+from labs.history import grouped_history
 from labs.models import LabTest
 from .models import Patient
 
@@ -33,32 +31,11 @@ class ComparisonForm(forms.Form):
         return data
 
 
-def comparison_sections(results):
-    """Partition by recorded context, isolating observations with unknown context."""
-    results = list(results)
-    if len({r.patient_id for r in results}) > 1:
-        raise ValueError('Comparison must contain one patient.')
-    groups = defaultdict(list)
-    for result in results:
-        report = result.report
-        specimen = report.specimen if report else ''
-        laboratory = report.laboratory_name if report else ''
-        # Missing context does not establish compatibility with another observation.
-        unknown = result.pk if not specimen.strip() or not laboratory.strip() else None
-        key = (result.lab_test_id, result.unit, specimen, laboratory,
-               result.reference_range, result.result_kind, unknown)
-        groups[key].append(result)
-    sections = []
-    for observations in groups.values():
-        first = observations[0]
-        sections.append({
-            'lab_test': first.lab_test,
-            'specimen': first.report.specimen if first.report else '',
-            'laboratory': first.report.laboratory_name if first.report else '',
-            'reference_range': first.reference_range,
-            'result_kind': first.result_kind,
-            **build_history(observations),
-        })
+def comparison_sections(results, *, show_report_context=False):
+    """Add the catalogue identity to each shared, patient-scoped group."""
+    _, sections = grouped_history(results, show_report_context=show_report_context)
+    for section in sections:
+        section['lab_test'] = section['history_rows'][0]['result'].lab_test
     return sections
 
 
@@ -77,7 +54,9 @@ def patient_comparison(request, pk):
             results = results.filter(test_date__lte=form.cleaned_data['end'])
         results = results.select_related('lab_test', 'report').order_by(
             'lab_test__name', 'lab_test_id', '-test_date', '-pk')
-        sections = comparison_sections(results)
+        sections = comparison_sections(
+            results, show_report_context=request.user.has_perm('labs.view_labreport'),
+        )
     return render(request, 'patients/patient_comparison.html', {
         'patient': patient, 'form': form, 'sections': sections,
     })

@@ -7,7 +7,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
 from unittest.mock import Mock
 from patients.models import Patient
-from labs.models import LabResult, LabTest
+from labs.models import LabReport, LabResult, LabTest
 from patients.views import patient_lab_history
 from django.template.loader import get_template
 from labs.history import build_history, numeric_value
@@ -15,8 +15,10 @@ from labs.history import build_history, numeric_value
 
 class HistoryTests(SimpleTestCase):
     def row(self, pk=1, value='12.5', unit='g/dL', day=1, patient=1, test=1):
+        report = SimpleNamespace(patient_id=patient, specimen='Sample A', laboratory_name='Test lab')
         return SimpleNamespace(pk=pk, value=value, unit=unit, test_date=date(2025, 1, day),
-                               patient_id=patient, lab_test_id=test)
+                               patient_id=patient, lab_test_id=test, report=report,
+                               result_kind='numeric', reference_range='')
 
     def test_plain_decimals(self):
         for text in ['0', '-2', '+3', '.25', '12.', ' 12.50 ']:
@@ -29,6 +31,8 @@ class HistoryTests(SimpleTestCase):
     def test_bounds(self):
         self.assertIsNone(numeric_value('1000000000001'))
         self.assertIsNone(numeric_value('0.0000000000001'))
+        self.assertIsNone(numeric_value('1000000000000.' + '0' * 80 + '1'))
+        self.assertIsNone(numeric_value('-0.' + '0' * 12 + '9' * 80))
         self.assertIsNotNone(numeric_value('0'))
 
     def test_empty(self):
@@ -40,9 +44,15 @@ class HistoryTests(SimpleTestCase):
                 build_history([self.row(), other])
 
     def test_exact_units_separate(self):
-        result = build_history([self.row(unit=u) for u in ['g/dL', 'g/L', 'G/dL', 'g/dL ']])
-        self.assertEqual(len(result['history_charts']), 4)
-        self.assertTrue(all(not c['points'] for c in result['history_charts']))
+        units = ['g/dL', 'g/L', 'G/dL', 'g/dL ']
+        singles = [self.row(pk=i, unit=u) for i, u in enumerate(units, 1)]
+        result = build_history(singles)
+        self.assertFalse(result['history_charts'])
+        self.assertTrue(all('two eligible' in row['reason'] for row in result['history_rows']))
+        pairs = singles + [self.row(pk=i, unit=u) for i, u in enumerate(units, 5)]
+        charts = build_history(pairs)['history_charts']
+        self.assertCountEqual([c['unit'] for c in charts], units)
+        self.assertTrue(all(len(c['points']) == 2 for c in charts))
 
     def test_missing_units_not_plotted(self):
         data = build_history([self.row(unit=''), self.row(unit=' ')])
@@ -102,6 +112,11 @@ class HistoryTests(SimpleTestCase):
             self.assertEqual([p['y'] for p in chart['points']], ['220.00', '60.00'])
             self.assertEqual(len(chart['ticks']), 3)
 
+    def test_long_decimals_keep_midpoint_inside_chart(self):
+        prefix = '1.' + '0' * 252
+        chart = build_history([self.row(1, prefix + '1'), self.row(2, prefix + '3')])['history_charts'][0]
+        self.assertEqual([tick['y'] for tick in chart['ticks']], ['220.00', '140.00', '60.00'])
+
     def test_template_compiles(self):
         get_template('patients/patient_lab_history.html')
 
@@ -152,8 +167,10 @@ class HistoryViewTests(TestCase):
         self.assertIn('Back to Patient', text)
 
     def test_chart_renders_axis_labels_and_single_date(self):
+        report = LabReport.objects.create(patient=self.patient, specimen='Sample A', laboratory_name='Test lab')
         for value in ['12.5', '13.8']:
             LabResult.objects.create(patient=self.patient, lab_test=self.test,
+                                     report=report, result_kind='numeric',
                                      test_date=date(2025, 1, 1), value=value, unit='g/dL')
         text = patient_lab_history(self.request, self.patient.pk, self.test.pk).content.decode()
         self.assertIn('Vertical axis: recorded value (g/dL)', text)

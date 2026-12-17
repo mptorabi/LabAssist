@@ -786,8 +786,7 @@ class PatientLabHistoryViewTests(TestCase):
                 "<td>synthetic-range</td>"
                 "<td>Not recorded</td>"
                 "<td>"
-                "Not plotted: not a supported plain decimal "
-                "(or outside plotting bounds)."
+                "Not plotted: result not classified."
                 "</td>"
                 "</tr>"
             ),

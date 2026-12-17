@@ -16,10 +16,13 @@ Panel presets are data-entry shortcuts, not clinical recommendations.
   review before saving, panel selection, and per-row dates.
 - Searchable bundled catalogue definitions, aliases, units and panel presets.
 - Recorded values, units and reference ranges preserved without automatic inference.
-- Patient history and conservative numeric charts; non-numeric results remain visible.
+- Patient history and comparison of up to four tests, using the same conservative
+  [chart eligibility rules](docs/phase-6c/6c1-data-contract.md). A missing chart
+  does not mean missing data: check the table for the recorded value and reason.
+- Attributed corrections and offline PDF export of recorded data.
 
-PDF export, automated evidence-based interpretation, OCR, complete structured
-microbiology results, and a full audited correction workflow are **not implemented**.
+Automated evidence-based interpretation, OCR, complete structured microbiology
+results and audited voiding are **not implemented**.
 Catalogue coverage is partial, not a claim of clinical completeness.
 
 ## Start here
@@ -53,16 +56,18 @@ and use a disposable database before considering an installation on real data.
 
 ## Development checks
 
-Initialize a private local key first. Then run:
+Initialize a private local key first. For the full suite, install the test
+dependencies from a trusted source if not already present. Then run:
 
 ```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-test.txt
 .\.venv\Scripts\python.exe manage.py check
 .\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
 .\.venv\Scripts\python.exe manage.py test
 ```
 
 Django tests use a separate test database. Use synthetic fixtures only. Do not
-supply patient databases to test tools. See the [phase 1 report](docs/phase-1-validation.md)
+supply patient databases to test tools. See the [6C.1 validation report](docs/phase-6c/6c1-validation.md)
 for the tested environment and results rather than treating a test count as a
 permanent product requirement.
 
@@ -70,7 +75,8 @@ permanent product requirement.
 
 - [Local setup, secrets and safe updates](docs/local-setup.md)
 - [Backup and restore](docs/backup-restore.md)
-- [Product requirements and implementation status](docs/product_requirements.md)
+- [Product requirements and phase 1 status](docs/product_requirements.md)
+- [Phase 6C.1 changes, decisions and validation](docs/phase-6c/6c1-changelog.md)
 - [Catalogue user guide](docs/catalog/USER-CATALOG.md)
 - [Phase 1 change and validation report](docs/phase-1-validation.md)
 

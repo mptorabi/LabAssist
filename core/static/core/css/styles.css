@@ -125,3 +125,57 @@ button:focus-visible {
     outline: 3px solid #174ea6;
     outline-offset: 3px;
 }
+
+/* Keep long recorded labels and tables inside their own review region. */
+.plot-review {
+    overflow-wrap: anywhere;
+}
+
+.plot-review summary {
+    color: #174ea6;
+    cursor: pointer;
+}
+
+.plot-group {
+    border-top: 1px solid #dbe3ed;
+    margin-top: 24px;
+}
+
+.plot-scroll {
+    overflow-x: auto;
+}
+
+.plot-scroll svg {
+    display: block;
+    width: 100%;
+    min-width: 36rem;
+    max-width: 800px;
+}
+
+.plot-scroll table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 46rem;
+}
+
+.plot-scroll th,
+.plot-scroll td {
+    text-align: left;
+    vertical-align: top;
+    padding: 10px;
+    border-bottom: 1px solid #dbe3ed;
+    max-width: 20rem;
+}
+
+.plot-scroll th {
+    background: #f3f6fa;
+}
+
+.plot-scroll td:first-child {
+    white-space: nowrap;
+}
+
+.plot-label,
+.plot-scroll td:nth-child(n+2):nth-child(-n+4) {
+    white-space: pre-wrap;
+}

@@ -1,0 +1,4 @@
+{% if context.specimen or context.laboratory %}
+    Specimen: <span class="plot-label">{{ context.specimen|default:"Not recorded" }}</span>;
+    laboratory: <span class="plot-label">{{ context.laboratory|default:"Not recorded" }}</span>.
+{% endif %}
