@@ -20,7 +20,7 @@ def patient_lab_history(request, pk, lab_test_pk):
     lab_results = (
         patient.lab_results
         .filter(lab_test=lab_test)
-        .select_related("lab_test")
+        .select_related("lab_test", "report")
         .order_by("-test_date", "-created_at", "-pk")
     )
 
@@ -31,7 +31,9 @@ def patient_lab_history(request, pk, lab_test_pk):
             "patient": patient,
             "lab_test": lab_test,
             "lab_results": lab_results,
-            **build_history(lab_results),
+            **build_history(
+                lab_results, show_report_context=request.user.has_perm("labs.view_labreport"),
+            ),
         },
     )
 

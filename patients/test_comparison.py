@@ -19,7 +19,7 @@ class ComparisonTests(TestCase):
 
     def row(self, **kwargs):
         defaults = dict(patient=self.patient, lab_test=self.test, report=self.report,
-                        test_date=date(2025, 1, 1), value='12', unit='mg/L')
+                        test_date=date(2025, 1, 1), value='12', unit='mg/L', result_kind='numeric')
         defaults.update(kwargs)
         return LabResult.objects.create(**defaults)
 
@@ -31,7 +31,7 @@ class ComparisonTests(TestCase):
 
     def test_different_metadata_separates(self):
         a = self.row()
-        for field, value in [('unit', 'MG/L'), ('reference_range', '10-20'), ('result_kind', 'numeric')]:
+        for field, value in [('unit', 'MG/L'), ('reference_range', '10-20'), ('result_kind', '')]:
             self.assertEqual(len(comparison_sections([a, self.row(**{field: value})])), 2)
         report = LabReport.objects.create(patient=self.patient, specimen='Urine', laboratory_name='Synthetic lab')
         self.assertEqual(len(comparison_sections([a, self.row(report=report)])), 2)
@@ -43,7 +43,9 @@ class ComparisonTests(TestCase):
     def test_unknown_context_isolated(self):
         groups = comparison_sections([self.row(report=None), self.row(report=None)])
         self.assertEqual(len(groups), 2)
-        self.assertTrue(all(not g['history_charts'][0]['points'] for g in groups))
+        self.assertTrue(all(not g['history_charts'] for g in groups))
+        for group in groups:
+            self.assertIn('specimen or laboratory', group['history_rows'][0]['reason'])
 
     def test_cross_patient_guard(self):
         with self.assertRaises(ValueError):
