@@ -48,6 +48,8 @@ Panels are entry presets, not recommendations to order tests.</p>
         {# First submit control makes implicit Enter submission review, never add/save. #}
         <p><button type="submit" name="action" value="review">Review results</button></p>
         <h2>1. Report information</h2>
+        <p>Tests must not precede birth or follow the report issue date when known.
+        Same-day dates are allowed. For a blank row date, check the default test date.</p>
         <div class="report-header-fields">{{ header_form.as_p }}</div>
         <h2>2. Add tests</h2>
         <p>Start with panels, individual tests, or both. Adding rows keeps your current entries.

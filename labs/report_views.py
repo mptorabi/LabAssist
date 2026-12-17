@@ -1,6 +1,8 @@
 from django.db.models import Q
 from core.search import search_query
 from core.audit import create_record
+from core.temporal import order_error
+from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import Paginator
 from django.db import transaction
@@ -142,25 +144,44 @@ def lab_report_create(request, patient_pk):
             header_valid = header_form.is_valid()
             rows_valid = result_formset.is_valid()
             if header_valid and rows_valid:
+                completed = []
                 for row_form in result_formset:
                     data = row_form.cleaned_data
                     if not data.get("value", "").strip():
                         continue
+                    day = data.get('test_date') or header_form.cleaned_data['default_test_date']
+                    conflict = order_error(day, patient.date_of_birth, header_form.cleaned_data['report_date'])
+                    if conflict:
+                        row_form.add_error('test_date', conflict)
+                        rows_valid = False
+                        continue
+                    completed.append(row_form)
                     review_rows.append({
                         "lab_test": data["lab_test"],
-                        "test_date": data.get("test_date") or header_form.cleaned_data["default_test_date"],
+                        "test_date": day,
                         **{field: data[field] for field in ("value", "unit", "reference_range", "notes", "result_kind")},
                     })
-                if action == "save":
-                    with transaction.atomic():
-                        report = header_form.save(commit=False)
-                        report.patient = patient
-                        create_record(report, request.user)
-                        for row in review_rows:
-                            result = LabResult(patient=patient, report=report, **row)
-                            create_record(result, request.user)
-                    return redirect("patients:detail", pk=patient.pk)
-                reviewing = action == "review"
+                if not rows_valid:
+                    review_rows.clear()
+                elif action == 'save':
+                    target, field = header_form, 'report_date'
+                    try:
+                        with transaction.atomic():
+                            report = header_form.save(commit=False)
+                            create_record(report, request.user)
+                            for target, row in zip(completed, review_rows):
+                                field = 'test_date'
+                                result = LabResult(patient=patient, report=report, **row)
+                                create_record(result, request.user)
+                    except ValidationError as exc:
+                        if set(getattr(exc, 'error_dict', {})) != {field}:
+                            raise
+                        target.add_error(None, exc)
+                        review_rows.clear()
+                    else:
+                        return redirect('patients:detail', pk=patient.pk)
+                else:
+                    reviewing = action == 'review'
         elif not error:
             error = "Choose an available action. Nothing was saved."
 
