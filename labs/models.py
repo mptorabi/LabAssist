@@ -1,7 +1,13 @@
 from core.models import AttributedRecord
 from django.db import models
 from django.core.exceptions import ValidationError
-from django.utils import timezone
+from core.temporal import LINKED_CONFLICT, changed, is_day, order_error, validate_day
+from patients.models import Patient
+
+
+def _birth(patient_id):
+    if patient_id:
+        return Patient.objects.filter(pk=patient_id).values_list('date_of_birth', flat=True).first()
 
 class LabTestCategory(models.Model):
     code = models.SlugField(
@@ -237,8 +243,12 @@ class LabReport(AttributedRecord):
 
         errors = {}
 
-        if self.report_date and self.report_date > timezone.localdate():
-            errors["report_date"] = "Report date cannot be in the future."
+        if is_day(self.report_date) and changed(self, 'report_date', 'patient_id'):
+            error = validate_day(self.report_date, 'Report date', _birth(self.patient_id))
+            if not error and not self._state.adding and self.results.filter(test_date__gt=self.report_date).exists():
+                error = LINKED_CONFLICT
+            if error:
+                errors['report_date'] = error
 
         if self.pk and self.patient_id:
             has_results_for_other_patient = (
@@ -318,8 +328,16 @@ class LabResult(AttributedRecord):
 
         errors = {}
 
-        if self.test_date and self.test_date > timezone.localdate():
-            errors["test_date"] = "Test date cannot be in the future."
+        if is_day(self.test_date) and changed(self, 'test_date', 'patient_id', 'report_id'):
+            error = validate_day(self.test_date, 'Test date', _birth(self.patient_id))
+            if not error and self.report_id:
+                issue = LabReport.objects.filter(pk=self.report_id, patient_id=self.patient_id).values_list(
+                    'report_date', flat=True
+                ).first()
+                if order_error(self.test_date, None, issue):
+                    error = LINKED_CONFLICT
+            if error:
+                errors['test_date'] = error
 
         if self.report_id and self.patient_id:
             report_has_different_patient = (

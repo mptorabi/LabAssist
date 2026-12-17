@@ -1,4 +1,5 @@
 from core.audit import create_record
+from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required, permission_required
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -22,14 +23,17 @@ def lab_result_create(request, patient_pk):
     patient = get_object_or_404(Patient, pk=patient_pk)
 
     if request.method == "POST":
-        form = LabResultForm(request.POST)
+        form = LabResultForm(request.POST, instance=LabResult(patient=patient))
 
         if form.is_valid():
-            result = form.save(commit=False)
-            result.patient = patient
-            create_record(result, request.user)
-
-            return redirect("patients:detail", pk=patient.pk)
+            try:
+                create_record(form.save(commit=False), request.user)
+            except ValidationError as exc:
+                if set(getattr(exc, 'error_dict', {})) != {'test_date'}:
+                    raise
+                form.add_error(None, exc)
+            else:
+                return redirect("patients:detail", pk=patient.pk)
     else:
         form = LabResultForm()
 
