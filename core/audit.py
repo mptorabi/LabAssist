@@ -63,6 +63,8 @@ def correct_record(model, pk, revision, values, reason, actor):
     target = model.objects.filter(pk=pk, revision=revision)
     if model._meta.label_lower == 'labs.labresult':
         target = target.active()
+    elif model._meta.label_lower == 'labs.labreport':
+        target = target.filter(replaced_by__isnull=True)
     if target.update(revision=F('revision') + 1) != 1:
         raise StaleRecord('This record changed. Reload and compare before correcting it.')
     record = model.objects.get(pk=pk)

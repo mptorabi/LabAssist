@@ -71,7 +71,7 @@ class Patient(AttributedRecord):
         birth = self.date_of_birth
         if (is_day(birth) and not self._state.adding and changed(self, 'date_of_birth')
                 and (self.lab_results.active().filter(test_date__lt=birth).exists()
-                     or self.lab_reports.filter(report_date__lt=birth).exists())):
+                     or self.lab_reports.filter(replaced_by__isnull=True, report_date__lt=birth).exists())):
             errors['date_of_birth'] = LINKED_CONFLICT
         for value_field, date_field in CONTEXT:
             value = getattr(self, value_field)

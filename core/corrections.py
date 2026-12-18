@@ -56,7 +56,8 @@ def correction_view(model, view_permissions):
         form = form_class(request.POST if request.method == 'POST' else None,
                           instance=record, initial={'revision': record.revision})
         status = 200
-        if request.method == 'POST' and not getattr(record, 'voided_at', None) and form.is_valid():
+        archived = getattr(record, 'voided_at', None) or getattr(record, 'replaced_by_id', None)
+        if request.method == 'POST' and not archived and form.is_valid():
             try:
                 correct_record(model, record.pk, form.cleaned_data['revision'],
                                {name: form.cleaned_data[name] for name in fields},
@@ -73,7 +74,7 @@ def correction_view(model, view_permissions):
                 return redirect(request.path)
         # ModelForm validation mutates its instance; never display it as persisted data.
         record.refresh_from_db()
-        if getattr(record, 'voided_at', None):
+        if getattr(record, 'voided_at', None) or getattr(record, 'replaced_by_id', None):
             can_change = False
             if request.method == 'POST' and status == 200:
                 status = 409

@@ -206,6 +206,10 @@ class SubmissionReceipt(models.Model):
 
 
 class LabReport(AttributedRecord):
+    replaced_by = models.OneToOneField(
+        'self', related_name='replaces', null=True, blank=True, editable=False,
+        on_delete=models.PROTECT,
+    )
     specimen = models.CharField(max_length=200, blank=True,
         help_text='Specimen exactly as reported; no default.')
     collection_time_text = models.CharField(max_length=200, blank=True,
@@ -246,6 +250,11 @@ class LabReport(AttributedRecord):
         ordering = ["-created_at", "-pk"]
         verbose_name = "Lab report"
         verbose_name_plural = "Lab reports"
+        permissions = [('replace_labreport', 'Can replace a lab report')]
+        constraints = [models.CheckConstraint(
+            condition=models.Q(replaced_by__isnull=True) | models.Q(replaced_by_id__gt=models.F('id')),
+            name='labs_report_successor_is_newer',
+        )]
 
     def clean(self):
         super().clean()
@@ -367,6 +376,10 @@ class LabResult(AttributedRecord):
                 .exists()
             )
 
+            if self._state.adding and LabReport.objects.filter(
+                pk=self.report_id, replaced_by__isnull=False,
+            ).exists():
+                errors['report'] = 'Cannot add results to a replaced report.'
             if report_has_different_patient:
                 errors["report"] = (
                     "The selected report must belong to the same patient "

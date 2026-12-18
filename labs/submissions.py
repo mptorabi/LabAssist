@@ -56,11 +56,13 @@ def _normalize(text):
     return " ".join(text.split()).casefold()
 
 
-def _matches(patient, header, rows):
+def _matches(patient, header, rows, exclude_report=None):
     number = _normalize(header["report_number"])
     lab = _normalize(header["laboratory_name"])
     day = header["report_date"]
-    reports = LabReport.objects.filter(patient=patient).order_by("pk")
+    reports = LabReport.objects.filter(patient=patient, replaced_by__isnull=True).order_by('pk')
+    if exclude_report is not None:
+        reports = reports.exclude(pk=exclude_report)
     if number or (lab and day):
         for pk, revision, other_number, other_lab, other_day in reports.values_list(
             "pk", "revision", "report_number", "laboratory_name", "report_date"
@@ -88,13 +90,16 @@ def _matches(patient, header, rows):
             yield key
 
 
-def review_challenge(user, patient, token, header, rows):
+def review_challenge(user, patient, token, header, rows, *, replacing=None):
     """Bind confirmation to this form, exact proposed content and match set."""
     if user.has_perm("labs.view_labreport"):
-        matches = list(_matches(patient, header, rows))
-        if not matches:
-            return "", ""
-        warning = "A similar report exists for this patient. Verify the source before saving another report."
+        matches = list(_matches(patient, header, rows, replacing))
+        if not matches and replacing is None:
+            return '', ''
+        warning = 'A similar report exists for this patient. Verify the source before saving another report.'
+        if replacing is not None:
+            warning = ('Another similar report exists. Check that only the selected source should be replaced.'
+                       if matches else '')
     else:
         # No existence oracle for someone who can enter but cannot read reports.
         matches = None
@@ -109,9 +114,10 @@ class ReviewRequired(Exception):
     """Abort the transaction without consuming the token."""
 
 
-def require_confirmation(data, proof):
+def require_confirmation(data, proof, *, replacing=False):
     if proof:
-        confirmed = data.getlist("confirm_similar") == ["yes"]
+        key = 'confirm_replace' if replacing else 'confirm_similar'
+        confirmed = data.getlist(key) == ['yes']
         proofs = data.getlist("review_proof")
         if not confirmed or len(proofs) != 1 or not constant_time_compare(proofs[0], proof):
             raise ReviewRequired

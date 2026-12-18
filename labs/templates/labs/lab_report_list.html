@@ -13,6 +13,8 @@
 {% for report in page_obj %}
 <li>
 <a href="{% url 'labs:report_detail' patient.pk report.pk %}">Report #{{ report.pk }}</a>
+{% if report.replaced_by_id %}<strong>REPLACED</strong> → <a href="{% url 'labs:report_detail' patient.pk report.replaced_by_id %}">#{{ report.replaced_by_id }}</a>{% else %}<strong>Current</strong>{% endif %}
+{% if report.replaces %} (replaces #{{ report.replaces.pk }}){% endif %}
 — Laboratory: {{ report.laboratory_name|default:"Not provided" }}
 — Report number: {{ report.report_number|default:"Not provided" }}
 — Issue date: {{ report.report_date|date:"Y-m-d"|default:"Not provided" }}

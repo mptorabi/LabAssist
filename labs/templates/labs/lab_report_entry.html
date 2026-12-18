@@ -1,10 +1,20 @@
 {% extends "core/base.html" %}
 {% load static %}
-{% block title %}New Lab Report{% endblock %}
+{% block title %}{% if original %}Replace report #{{ original.pk }}{% else %}New Lab Report{% endif %}{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{% static 'labs/css/report_entry.css' %}">
 <div class="report-entry">
-<h1>New Lab Report</h1>
+{% if original %}
+<h1>Replace report #{{ original.pk }}</h1>
+<p><a href="{% url 'labs:report_detail' patient.pk original.pk %}">Cancel and return to the original report</a></p>
+<p role="alert">This replaces the entire report, not just the tests you enter. Transcribe every result from the new document. Omitted results will not carry over.</p>
+<p>Original: {{ original.laboratory_name|default:'Unknown laboratory' }} · {{ original.report_number|default:'No report number' }} · {{ original.report_date|date:'Y-m-d'|default:'No issue date' }} · revision {{ original.revision }}</p>
+<details {% if reviewing %}open{% endif %}>
+<summary>Active results to void: {{ retiring|length }}</summary>
+<ul>{% for row in retiring %}<li>#{{ row.pk }} — {{ row.lab_test }} · {{ row.test_date|date:'Y-m-d' }} · {{ row.value }} {{ row.unit }}</li>
+{% empty %}<li>No active results. Existing voids will be preserved.</li>{% endfor %}</ul>
+</details>
+{% else %}<h1>New Lab Report</h1>{% endif %}
 <p>Patient: {{ patient.full_name }} (ID: {{ patient.pk }})</p>
 <p>Copy information exactly as printed. Do not infer missing units or reference ranges.
 Panels are entry presets, not recommendations to order tests.</p>
@@ -15,7 +25,7 @@ Panels are entry presets, not recommendations to order tests.</p>
     <input type="hidden" name="submission_token" value="{{ submission_token }}">
     {% if submission_conflict %}
         <p role="alert" class="errorlist">{{ submission_conflict }}</p>
-        <p>Check the patient history before <a href="{% url 'labs:report_create' patient.pk %}">starting a new report</a>.</p>
+        {% if not original %}<p>Check the patient history before <a href="{% url 'labs:report_create' patient.pk %}">starting a new report</a>.</p>{% endif %}
     {% endif %}
     {% for code in selected_codes %}<input type="hidden" name="panels" value="{{ code }}">{% endfor %}
     {% if reviewing %}
@@ -45,7 +55,16 @@ Panels are entry presets, not recommendations to order tests.</p>
         {% for field in header_form %}{{ field.as_hidden }}{% endfor %}
         {{ result_formset.management_form }}
         {% for row_form in result_formset %}{% for field in row_form %}{{ field.as_hidden }}{% endfor %}{% endfor %}
-        {% if similar_warning %}
+        {% if original %}
+            <fieldset>
+                <legend>Confirm permanent replacement</legend>
+                {% if similar_warning %}<p role="alert">{{ similar_warning }} <a href="{% url 'labs:report_list' patient.pk %}" target="_blank" rel="noopener">Review reports</a></p>{% endif %}
+                {{ replacement_form.as_p }}
+                <input type="hidden" name="review_proof" value="{{ review_proof }}">
+                <label><input type="checkbox" name="confirm_replace" value="yes" required>
+                    I checked the patient and complete new report. Replace #{{ original.pk }} and void all {{ retiring|length }} active original results. This cannot be undone.</label>
+            </fieldset>
+        {% elif similar_warning %}
             <fieldset>
                 <legend>Check for an existing report</legend>
                 <p role="alert">{{ similar_warning }}</p>
@@ -59,7 +78,7 @@ Panels are entry presets, not recommendations to order tests.</p>
         {% endif %}
         <p class="report-actions">
             <button type="submit" name="action" value="edit" formnovalidate>Back to editing</button>
-            <button type="submit" name="action" value="save">Confirm and save report</button>
+            <button type="submit" name="action" value="save">{% if original %}Replace report permanently{% else %}Confirm and save report{% endif %}</button>
         </p>
     {% elif not submission_conflict %}
         {# First submit control makes implicit Enter submission review, never add/save. #}
