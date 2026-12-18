@@ -102,6 +102,8 @@ def grouped_history(results, *, show_report_context=False):
     rows = []
     groups = defaultdict(list)
     for position, result in enumerate(results):
+        if getattr(result, 'voided_at', None) is not None:
+            continue
         if rows and result.patient_id != rows[0]['result'].patient_id:
             raise ValueError('Comparison must contain one patient.')
         key = _group_key(result, position)

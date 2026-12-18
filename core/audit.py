@@ -60,7 +60,10 @@ def correct_record(model, pk, revision, values, reason, actor):
         raise ValidationError('Record identities and ownership cannot be changed.')
     # Conditional UPDATE is the first database operation: unlike select_for_update,
     # this also prevents lost updates on SQLite. Audit failure rolls back this write.
-    if model.objects.filter(pk=pk, revision=revision).update(revision=F('revision') + 1) != 1:
+    target = model.objects.filter(pk=pk, revision=revision)
+    if model._meta.label_lower == 'labs.labresult':
+        target = target.active()
+    if target.update(revision=F('revision') + 1) != 1:
         raise StaleRecord('This record changed. Reload and compare before correcting it.')
     record = model.objects.get(pk=pk)
     before = snapshot(record)

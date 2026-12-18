@@ -57,8 +57,9 @@ class LabResultAdmin(ClinicalReadOnlyAdminMixin, admin.ModelAdmin):
         "test_date",
         "value",
         "unit",
+        "voided_at",
     )
-    list_filter = ("lab_test", "test_date")
+    list_filter = ("lab_test", "test_date", "voided_at")
     search_fields = (
         "patient__full_name",
         "lab_test__code",

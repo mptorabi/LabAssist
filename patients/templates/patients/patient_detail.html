@@ -56,6 +56,7 @@
         <h2>Lab Results</h2>
 
         {% if can_view_lab_results %}
+            {% if has_voided %}<p>Active results only. <a href="{% url 'labs:voided_results' patient.pk %}">View voided results</a></p>{% endif %}
             {% include "core/search.html" with search_label="Test name or code" %}
             {% if lab_results %}
                 <table>
@@ -98,7 +99,7 @@
                     No automated clinical interpretation is provided.
                 </p>
             {% else %}
-                {% if query %}<p>No matching results for this patient.</p>{% else %}<p>No lab results recorded for this patient.</p>{% endif %}
+                {% if query %}<p>No matching results for this patient.</p>{% elif has_voided %}<p>No active results for this patient.</p>{% else %}<p>No lab results recorded for this patient.</p>{% endif %}
             {% endif %}
             {% include "core/pagination.html" %}
         {% else %}

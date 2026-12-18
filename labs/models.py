@@ -254,7 +254,7 @@ class LabReport(AttributedRecord):
 
         if is_day(self.report_date) and changed(self, 'report_date', 'patient_id'):
             error = validate_day(self.report_date, 'Report date', _birth(self.patient_id))
-            if not error and not self._state.adding and self.results.filter(test_date__gt=self.report_date).exists():
+            if not error and not self._state.adding and self.results.active().filter(test_date__gt=self.report_date).exists():
                 error = LINKED_CONFLICT
             if error:
                 errors['report_date'] = error
@@ -280,7 +280,17 @@ class LabReport(AttributedRecord):
 
 
 
+class LabResultQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(voided_at__isnull=True)
+
+    def voided(self):
+        return self.filter(voided_at__isnull=False)
+
+
 class LabResult(AttributedRecord):
+    objects = LabResultQuerySet.as_manager()
+    voided_at = models.DateTimeField(null=True, blank=True, editable=False)
     RESULT_KINDS = [('', 'Not classified'), ('numeric', 'Numeric'),
                     ('qualitative', 'Qualitative'), ('text', 'Text')]
     result_kind = models.CharField(max_length=16, blank=True, choices=RESULT_KINDS,
@@ -330,6 +340,7 @@ class LabResult(AttributedRecord):
     class Meta:
         ordering = ["-test_date", "-created_at", "-pk"]
         verbose_name = "Lab result"
+        permissions = [('void_labresult', 'Can void a lab result')]
         verbose_name_plural = "Lab results"
 
     def clean(self):

@@ -17,7 +17,7 @@
 <dt>Report notes</dt><dd>{{ report.notes|default:"—"|linebreaksbr }}</dd>
 </dl>
 <h2>Recorded results</h2>
-<p>Search and page selection affect this screen only, not the PDF. The PDF includes all linked results (maximum 100).</p>
+<p>Search and page selection affect this screen only, not the PDF. The PDF excludes voided results, including earlier history. Rows marked VOIDED are retained here for audit only.</p>
 {% include "core/search.html" with search_label="Test name or code" %}
 <p>These are user-entered data, not independently verified laboratory results. Missing units and reference ranges have not been inferred.</p>
 <div style="overflow-x:auto;" role="region" aria-label="Recorded results" tabindex="0">
@@ -26,7 +26,7 @@
 <tbody>
 {% for result in results %}
 <tr>
-<th scope="row">{{ result.lab_test }}</th>
+<th scope="row">{% if result.voided_at %}<strong>VOIDED — do not use</strong><br>{% endif %}<a href="{% url 'labs:result_report' patient.pk result.pk %}">{{ result.lab_test }}</a></th>
 <td>{{ result.test_date|date:"Y-m-d" }}</td>
 <td style="white-space:pre-wrap;">{{ result.value }} <small>({{ result.get_result_kind_display }})</small> <a href="{% url 'labs:result_corrections' patient.pk result.pk %}">Corrections and history</a></td>
 <td style="white-space:pre-wrap;">{{ result.unit|default:"Not provided" }}</td>

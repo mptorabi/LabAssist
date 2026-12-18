@@ -1,0 +1,20 @@
+{% extends 'core/base.html' %}
+{% block title %}Void result #{{ result.pk }} | LabAssist{% endblock %}
+{% block content %}
+<section class="card">
+<h1>Void result #{{ result.pk }}</h1>
+{% if error %}<p role="alert">{{ error }}</p>{% else %}
+<p><strong>{{ result.patient.full_name }} (patient #{{ result.patient_id }})</strong></p>
+<p>{{ result.lab_test.name }} ({{ result.lab_test.code }}) — {{ result.test_date|date:'Y-m-d' }}</p>
+<p style="white-space:pre-wrap">{{ result.value }} {{ result.unit }}</p>
+{% if result.report_id %}<p>This affects only this result, not the report or its other results.</p>{% endif %}
+<p><strong>Permanent action.</strong> The original and audit history will be retained. This result will no longer appear in active lists, charts, comparisons or new PDFs. Previously downloaded copies will not change.</p>
+<p>For a transcription error, consider <a href="{% url 'labs:result_corrections' result.patient_id result.pk %}">corrections and history</a> instead.</p>
+<form method="post" autocomplete="off">{% csrf_token %}
+{{ form.as_p }}
+<button type="submit">Permanently void this result</button>
+</form>
+{% endif %}
+<p><a href="{% url 'labs:result_report' result.patient_id result.pk %}">Return to result without making changes</a></p>
+</section>
+{% endblock %}

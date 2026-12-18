@@ -20,7 +20,7 @@ class ComparisonForm(forms.Form):
     def __init__(self, *args, patient, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['tests'].queryset = LabTest.objects.filter(
-            results__patient=patient).distinct().order_by('name', 'pk')
+            results__patient=patient, results__voided_at__isnull=True).distinct().order_by('name', 'pk')
 
     def clean(self):
         data = super().clean()
@@ -47,7 +47,7 @@ def patient_comparison(request, pk):
     form = ComparisonForm(request.GET if request.GET else None, patient=patient)
     sections = []
     if form.is_bound and form.is_valid():
-        results = patient.lab_results.filter(lab_test__in=form.cleaned_data['tests'])
+        results = patient.lab_results.active().filter(lab_test__in=form.cleaned_data['tests'])
         if form.cleaned_data.get('start'):
             results = results.filter(test_date__gte=form.cleaned_data['start'])
         if form.cleaned_data.get('end'):

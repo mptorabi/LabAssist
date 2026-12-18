@@ -4,6 +4,7 @@
 <p>{{ record }}. <a href="{% url 'patients:detail' patient_id %}">Return to patient #{{ patient_id }}</a></p>
 <p>Created by: {{ record.created_by|default:'Unknown / legacy or external record' }}. Current revision: {{ record.revision }}.</p>
 <p>Correct transcription only against the source record. Patient, report and test identities cannot be reassigned here. Units and values are never converted automatically.</p>
+{% if record.voided_at %}<p role="alert"><strong>VOIDED — do not use this result.</strong> Corrections are disabled. See the audit event below.</p>{% endif %}
 {% if can_change %}
 <form method="post">{% csrf_token %}
 {{ form.as_p }}

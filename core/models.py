@@ -20,7 +20,7 @@ class RecordAudit(models.Model):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     actor_name = models.CharField(max_length=255)
     occurred_at = models.DateTimeField(auto_now_add=True)
-    action = models.CharField(max_length=10, choices=[('create', 'Create'), ('correct', 'Correct')])
+    action = models.CharField(max_length=10, choices=[('create', 'Create'), ('correct', 'Correct'), ('void', 'Void')])
     reason = models.CharField(max_length=1000)
     before = models.JSONField(default=dict)
     after = models.JSONField(default=dict)

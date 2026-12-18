@@ -6,7 +6,7 @@ from labs.models import LabReport, LabResult
 
 
 class Command(BaseCommand):
-    help = 'Count records with date conflicts. Read-only; no identifiers or source values.'
+    help = 'Count date conflicts excluding voided results. Read-only; no identifiers or source values.'
     requires_system_checks = []
 
     def handle(self, **options):
@@ -19,7 +19,7 @@ class Command(BaseCommand):
                 missing |= Q(**{value + '__regex': r'^\s*$'})
             patients |= Q(**{day + '__isnull': False}) & missing
         reports = Q(report_date__gt=today) | Q(report_date__lt=F('patient__date_of_birth'))
-        results = (Q(test_date__gt=today) | Q(test_date__lt=F('patient__date_of_birth'))
+        results = Q(voided_at__isnull=True) & (Q(test_date__gt=today) | Q(test_date__lt=F('patient__date_of_birth'))
                    | Q(test_date__gt=F('report__report_date')))
         for model, condition in ((Patient, patients), (LabReport, reports), (LabResult, results)):
             self.stdout.write(f'{model.__name__}: {model.objects.filter(condition).count()}')

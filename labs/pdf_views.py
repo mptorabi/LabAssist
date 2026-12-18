@@ -32,7 +32,7 @@ def lab_report_pdf(request, patient_pk, report_pk):
                 "No PDF was generated.",
                 status=409, content_type="text/plain; charset=utf-8",
             )
-        results = list(report.results.filter(patient_id=patient_pk).select_related(
+        results = list(report.results.active().filter(patient_id=patient_pk).select_related(
             "lab_test"
         ).order_by("test_date", "pk"))
         earliest = {}
@@ -41,16 +41,17 @@ def lab_report_pdf(request, patient_pk, report_pk):
         criteria = Q(pk__in=[])
         for test_id, date in earliest.items():
             criteria |= Q(lab_test_id=test_id, test_date__lt=date)
-        previous = LabResult.objects.filter(
+        previous = LabResult.objects.active().filter(
             criteria, patient_id=patient_pk,
         ).exclude(report_id=report.pk).select_related("lab_test").order_by(
             "-test_date", "-created_at", "-pk"
         )
         history_total = previous.count()
         history = list(previous[:100])
+        omitted = report.results.voided().count()
         generated_at = timezone.now()
     try:
-        content = render_report_pdf(report, results, history, history_total, generated_at)
+        content = render_report_pdf(report, results, history, history_total, generated_at, omitted=omitted)
     except UnsupportedPDFText:
         response = HttpResponse(
             "PDF export unavailable: recorded text contains a character not supported "
