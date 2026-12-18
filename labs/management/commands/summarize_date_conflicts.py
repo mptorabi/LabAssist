@@ -18,7 +18,9 @@ class Command(BaseCommand):
             if value in ('medications', 'underlying_conditions'):
                 missing |= Q(**{value + '__regex': r'^\s*$'})
             patients |= Q(**{day + '__isnull': False}) & missing
-        reports = Q(report_date__gt=today) | Q(report_date__lt=F('patient__date_of_birth'))
+        reports = Q(replaced_by__isnull=True) & (
+            Q(report_date__gt=today) | Q(report_date__lt=F('patient__date_of_birth'))
+        )
         results = Q(voided_at__isnull=True) & (Q(test_date__gt=today) | Q(test_date__lt=F('patient__date_of_birth'))
                    | Q(test_date__gt=F('report__report_date')))
         for model, condition in ((Patient, patients), (LabReport, reports), (LabResult, results)):

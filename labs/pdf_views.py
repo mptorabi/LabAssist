@@ -26,6 +26,9 @@ def lab_report_pdf(request, patient_pk, report_pk):
             LabReport.objects.select_related("patient"),
             pk=report_pk, patient_id=patient_pk,
         )
+        if report.replaced_by_id:
+            return HttpResponse('Report replaced. Open its successor from the report history.',
+                                status=409, content_type='text/plain; charset=utf-8')
         if report.results.exclude(patient_id=patient_pk).exists():
             return HttpResponse(
                 "PDF export unavailable: inconsistent patient links require review. "

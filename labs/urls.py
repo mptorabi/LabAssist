@@ -7,6 +7,8 @@ from . import pdf_views, report_views, views, voiding
 app_name = "labs"
 
 urlpatterns = [
+    path('patients/<int:patient_pk>/reports/<int:report_pk>/replace/',
+         report_views.lab_report_create, name='report_replace'),
     path('patients/<int:patient_pk>/results/<int:result_pk>/void/',
          voiding.result_void, name='result_void'),
     path('patients/<int:patient_pk>/results/voided/',

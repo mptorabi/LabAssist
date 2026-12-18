@@ -2,7 +2,11 @@ from django.db.models import Q
 from core.search import search_query
 from core.audit import create_record
 from core.temporal import order_error
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import OperationalError
+from django.http import HttpResponse
+from django.views.decorators.cache import never_cache
+from .replacement import PERMISSIONS, ReplacementForm, retire_source, source_state
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import Paginator
 from .submissions import (
@@ -49,14 +53,26 @@ def _submitted_rows(data, formset):
     ]
 
 
+@never_cache
 @login_required
 @permission_required(
     ("patients.view_patient", "labs.view_labresult", "labs.add_labresult", "labs.add_labreport"),
     raise_exception=True,
 )
 @require_http_methods(["GET", "POST"])
-def lab_report_create(request, patient_pk):
+def lab_report_create(request, patient_pk, report_pk=None):
+    if report_pk is not None and not request.user.has_perms(PERMISSIONS):
+        raise PermissionDenied
     patient = get_object_or_404(Patient, pk=patient_pk)
+    original, retiring, replacement_form, kind = None, [], None, 'report'
+    if report_pk is not None:
+        original = get_object_or_404(LabReport, pk=report_pk, patient=patient)
+        try:
+            kind, retiring = source_state(original, patient)
+        except SubmissionConflict as exc:
+            return HttpResponse(str(exc), status=409, content_type='text/plain')
+        saving = request.method == 'POST' and request.POST.get('action') == 'save'
+        replacement_form = ReplacementForm(request.POST if saving else None)
     panels = LabPanel.objects.filter(is_active=True).order_by("name", "code")
     source = request.POST if request.method == "POST" else request.GET
     requested_codes = source.getlist("panels")
@@ -88,7 +104,7 @@ def lab_report_create(request, patient_pk):
     review_rows = []
     reviewing = False
     entry_notice = ""
-    token = form_token(request, patient, "report")
+    token = form_token(request, patient, kind)
     warning = proof = conflict_message = ""
 
     if request.method == "POST":
@@ -171,19 +187,31 @@ def lab_report_create(request, patient_pk):
                 elif action == 'save':
                     target, field = header_form, 'report_date'
                     try:
-                        with submit_once(token, request.user, patient, "report"):
+                        with submit_once(token, request.user, patient, kind):
                             warning, proof = review_challenge(
-                                request.user, patient, token, header_form.cleaned_data, review_rows
+                                request.user, patient, token, header_form.cleaned_data, review_rows,
+                                replacing=report_pk,
                             )
-                            require_confirmation(request.POST, proof)
+                            if original and (not replacement_form.is_valid() or
+                                             len(request.POST.getlist('reason')) != 1):
+                                raise ReviewRequired
+                            require_confirmation(request.POST, proof, replacing=original is not None)
                             report = header_form.save(commit=False)
                             create_record(report, request.user)
                             for target, row in zip(completed, review_rows):
                                 field = 'test_date'
                                 result = LabResult(patient=patient, report=report, **row)
                                 create_record(result, request.user)
+                            if original:
+                                retire_source(source=original, successor=report, patient=patient,
+                                              actor=request.user, kind=kind,
+                                              reason=replacement_form.cleaned_data['reason'])
                     except ReviewRequired:
                         reviewing = True
+                        if original:
+                            error = 'Review the proposed replacement, enter one reason and confirm again.'
+                    except OperationalError:
+                        return HttpResponse('Database unavailable. Check history before retrying.', status=503)
                     except SubmissionConflict as exc:
                         conflict_message = str(exc)
                     except ValidationError as exc:
@@ -192,11 +220,14 @@ def lab_report_create(request, patient_pk):
                         target.add_error(None, exc)
                         review_rows.clear()
                     else:
+                        if original:
+                            return redirect('labs:report_detail', patient_pk=patient.pk, report_pk=report.pk)
                         return redirect('patients:detail', pk=patient.pk)
                 elif action == 'review':
                     reviewing = True
                     warning, proof = review_challenge(
-                        request.user, patient, token, header_form.cleaned_data, review_rows
+                        request.user, patient, token, header_form.cleaned_data, review_rows,
+                        replacing=report_pk,
                     )
         elif not error:
             error = "Choose an available action. Nothing was saved."
@@ -218,6 +249,7 @@ def lab_report_create(request, patient_pk):
     return render(request, "labs/lab_report_entry.html", {
         "patient": patient, "panels": panels, "selected_codes": selected_codes,
         "header_form": header_form, "result_formset": result_formset,
+        'original': original, 'retiring': retiring, 'replacement_form': replacement_form,
         "review_rows": review_rows, "reviewing": reviewing,
         "entry_error": error, "entry_notice": entry_notice,
         "test_search_data": catalog,
@@ -234,7 +266,7 @@ def lab_report_create(request, patient_pk):
 @require_GET
 def lab_report_list(request, patient_pk):
     patient = get_object_or_404(Patient, pk=patient_pk)
-    reports = patient.lab_reports.order_by("-created_at", "-pk")
+    reports = patient.lab_reports.select_related('replaces').order_by("-created_at", "-pk")
     query = search_query(request)
     if query:
         reports = reports.filter(Q(laboratory_name__icontains=query) | Q(report_number__icontains=query))

@@ -5,6 +5,7 @@
 <p>Created by: {{ record.created_by|default:'Unknown / legacy or external record' }}. Current revision: {{ record.revision }}.</p>
 <p>Correct transcription only against the source record. Patient, report and test identities cannot be reassigned here. Units and values are never converted automatically.</p>
 {% if record.voided_at %}<p role="alert"><strong>VOIDED — do not use this result.</strong> Corrections are disabled. See the audit event below.</p>{% endif %}
+{% if record.replaced_by_id %}<p role="alert">REPLACED — corrections disabled. <a href="{% url 'labs:report_detail' patient_id record.replaced_by_id %}">View successor #{{ record.replaced_by_id }}</a></p>{% endif %}
 {% if can_change %}
 <form method="post">{% csrf_token %}
 {{ form.as_p }}

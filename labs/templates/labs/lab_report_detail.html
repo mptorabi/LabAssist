@@ -2,8 +2,16 @@
 {% block title %}Lab report #{{ report.pk }}{% endblock %}
 {% block content %}
 <h1>Lab report #{{ report.pk }}</h1>
+{% if report.replaces %}<p>Replaces <a href="{% url 'labs:report_detail' patient.pk report.replaces.pk %}">report #{{ report.replaces.pk }}</a>.</p>{% endif %}
+{% if report.replaced_by_id %}
+<p role="alert"><strong>REPLACED — historical record only.</strong> <a href="{% url 'labs:report_detail' patient.pk report.replaced_by_id %}">View successor #{{ report.replaced_by_id }}</a>. PDF export and corrections are disabled.</p>
+{% else %}
+{% if perms.labs.replace_labreport and perms.labs.void_labresult and perms.labs.add_labresult and perms.labs.add_labreport %}
+<p><a href="{% url 'labs:report_replace' patient.pk report.pk %}">Replace this report</a></p>
+{% endif %}
 <p><a href="{% url 'labs:report_pdf' patient.pk report.pk %}">Download recorded-data PDF</a></p>
 <p>The PDF contains confidential patient information and up to 100 related earlier results. Save and share it securely. It is not an independently verified laboratory report.</p>
+{% endif %}
 <p><a href="{% url 'labs:report_corrections' patient.pk report.pk %}">Report corrections and history</a></p>
 <p>Patient: {{ patient.full_name }} (ID: {{ patient.pk }})</p>
 <p><a href="{% url 'labs:report_list' patient.pk %}">All reports for this patient</a> | <a href="{% url 'patients:detail' patient.pk %}">Return to patient</a></p>
