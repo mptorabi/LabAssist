@@ -28,7 +28,7 @@ class ReportPDF(FPDF):
         self.cell(0, 5, f"Confidential | Recorded data only | Page {self.page_no()}", align="C")
 
 
-def render_report_pdf(report, results, history, history_total, generated_at):
+def render_report_pdf(report, results, history, history_total, generated_at, *, omitted=0):
     """Render a materialized snapshot; unsupported glyphs fail, never disappear."""
     pdf = ReportPDF()
     pdf.add_font("Recorded", fname=str(FONT))
@@ -91,8 +91,11 @@ def render_report_pdf(report, results, history, history_total, generated_at):
     field("Recorded report notes", report.notes)
     pdf.ln(4)
     text(f"Recorded results ({len(results)})", 13)
+    text("Voided results are excluded from this report and earlier history.")
+    if omitted:
+        text(f"Voided results omitted from this report: {omitted}")
     if not results:
-        text("No linked results.")
+        text("No active linked results." if omitted else "No linked results.")
     for result in results:
         result_block(result)
     pdf.ln(4)

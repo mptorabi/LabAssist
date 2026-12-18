@@ -32,6 +32,11 @@
             <dd>{{ patient.get_sex_assigned_at_birth_display }}</dd>
         </dl>
 
+        {% if result.voided_at %}
+        <p role="alert"><strong>VOIDED — do not use this result.</strong> Voided {{ result.voided_at }}. See history for the reason and actor.</p>
+        {% elif perms.labs.void_labresult %}
+        <p><a href="{% url 'labs:result_void' patient.pk result.pk %}">Void this result</a></p>
+        {% endif %}
         <h2>Recorded Result</h2>
         <p><a href="{% url 'labs:result_corrections' patient.pk result.pk %}">Corrections and history</a></p>
         <dl>

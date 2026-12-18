@@ -10,6 +10,8 @@
         {% include "patients/_plot_rules.html" %}
         {% include "patients/_comparison_observations.html" %}
         <p>Results are shown as recorded, newest first. Units and reference ranges may differ between reports.</p>
+    {% elif has_voided %}
+        <p>No active results for this test. <a href="{% url 'labs:voided_results' patient.pk %}">View voided results</a></p>
     {% else %}
         <p>No results recorded for this test for this patient.</p>
     {% endif %}

@@ -2,11 +2,15 @@ from core.corrections import correction_view
 from .models import LabReport, LabResult
 from django.urls import path
 
-from . import pdf_views, report_views, views
+from . import pdf_views, report_views, views, voiding
 
 app_name = "labs"
 
 urlpatterns = [
+    path('patients/<int:patient_pk>/results/<int:result_pk>/void/',
+         voiding.result_void, name='result_void'),
+    path('patients/<int:patient_pk>/results/voided/',
+         voiding.voided_results, name='voided_results'),
     path(
         "patients/<int:patient_pk>/reports/<int:report_pk>/pdf/",
         pdf_views.lab_report_pdf,

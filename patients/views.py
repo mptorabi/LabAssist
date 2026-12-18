@@ -18,16 +18,18 @@ def patient_lab_history(request, pk, lab_test_pk):
     lab_test = get_object_or_404(LabTest, pk=lab_test_pk)
 
     lab_results = (
-        patient.lab_results
+        patient.lab_results.active()
         .filter(lab_test=lab_test)
         .select_related("lab_test", "report")
         .order_by("-test_date", "-created_at", "-pk")
     )
 
+    has_voided = not lab_results and patient.lab_results.voided().filter(lab_test=lab_test).exists()
     return render(
         request,
         "patients/patient_lab_history.html",
         {
+            "has_voided": has_voided,
             "patient": patient,
             "lab_test": lab_test,
             "lab_results": lab_results,
@@ -86,7 +88,7 @@ def patient_detail(request, pk):
 
     if can_view_lab_results:
         lab_results = (
-            patient.lab_results
+            patient.lab_results.active()
             .select_related("lab_test")
             .order_by("-test_date", "-created_at", "-pk")
         )
@@ -101,6 +103,7 @@ def patient_detail(request, pk):
         "patients/patient_detail.html",
         {
             "patient": patient,
+            "has_voided": can_view_lab_results and patient.lab_results.voided().exists(),
             "can_view_lab_results": can_view_lab_results,
             "lab_results": lab_results,
             "page_obj": page,

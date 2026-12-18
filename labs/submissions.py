@@ -76,10 +76,11 @@ def _matches(patient, header, rows):
     expected = sorted((r["lab_test"].pk, r["test_date"], r["value"], r["unit"]) for r in rows)
     first = expected[0]
     candidates = reports.filter(
+        results__voided_at__isnull=True,
         results__lab_test_id=first[0], results__test_date=first[1],
         results__value=first[2], results__unit=first[3],
     )
-    grouped = LabResult.objects.filter(patient=patient, report__in=candidates).order_by(
+    grouped = LabResult.objects.active().filter(patient=patient, report__in=candidates).order_by(
         "report_id", "pk"
     ).values_list("report_id", "report__revision", *fields)
     for key, group in groupby(grouped.iterator(), lambda row: row[:2]):

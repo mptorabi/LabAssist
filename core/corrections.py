@@ -56,7 +56,7 @@ def correction_view(model, view_permissions):
         form = form_class(request.POST if request.method == 'POST' else None,
                           instance=record, initial={'revision': record.revision})
         status = 200
-        if request.method == 'POST' and form.is_valid():
+        if request.method == 'POST' and not getattr(record, 'voided_at', None) and form.is_valid():
             try:
                 correct_record(model, record.pk, form.cleaned_data['revision'],
                                {name: form.cleaned_data[name] for name in fields},
@@ -73,6 +73,10 @@ def correction_view(model, view_permissions):
                 return redirect(request.path)
         # ModelForm validation mutates its instance; never display it as persisted data.
         record.refresh_from_db()
+        if getattr(record, 'voided_at', None):
+            can_change = False
+            if request.method == 'POST' and status == 200:
+                status = 409
         history = Paginator(RecordAudit.objects.filter(
             record_type=label, record_id=record.pk), 25).get_page(request.GET.get('page'))
         return render(request, 'core/record_correction.html', {
