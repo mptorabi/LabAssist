@@ -30,7 +30,8 @@ class Phase45Tests(TestCase):
         return LabResult.objects.create(**data)
 
     def payload(self, action='save'):
-        return {'action': action, 'default_test_date': '2025-01-02',
+        return {'submission_token': self.client.get(self.create).context['submission_token'],
+                'action': action, 'default_test_date': '2025-01-02',
                 'specimen': '  Source specimen  ', 'collection_time_text': '  1403/10/13 08:30  ',
                 'received_time_text': '  unknown timezone  ',
                 'results-TOTAL_FORMS': '1', 'results-INITIAL_FORMS': '0',

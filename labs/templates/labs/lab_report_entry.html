@@ -12,6 +12,11 @@ Panels are entry presets, not recommendations to order tests.</p>
 {% if entry_notice %}<p role="status">{{ entry_notice }}</p>{% endif %}
 <form method="post" id="report-entry-form" autocomplete="off">
     {% csrf_token %}
+    <input type="hidden" name="submission_token" value="{{ submission_token }}">
+    {% if submission_conflict %}
+        <p role="alert" class="errorlist">{{ submission_conflict }}</p>
+        <p>Check the patient history before <a href="{% url 'labs:report_create' patient.pk %}">starting a new report</a>.</p>
+    {% endif %}
     {% for code in selected_codes %}<input type="hidden" name="panels" value="{{ code }}">{% endfor %}
     {% if reviewing %}
         <h2>Review before saving</h2>
@@ -40,11 +45,23 @@ Panels are entry presets, not recommendations to order tests.</p>
         {% for field in header_form %}{{ field.as_hidden }}{% endfor %}
         {{ result_formset.management_form }}
         {% for row_form in result_formset %}{% for field in row_form %}{{ field.as_hidden }}{% endfor %}{% endfor %}
+        {% if similar_warning %}
+            <fieldset>
+                <legend>Check for an existing report</legend>
+                <p role="alert">{{ similar_warning }}</p>
+                {% if perms.labs.view_labreport %}
+                    <p><a href="{% url 'labs:report_list' patient.pk %}" target="_blank" rel="noopener">Review previous reports in a new tab</a></p>
+                {% endif %}
+                <input type="hidden" name="review_proof" value="{{ review_proof }}">
+                <label><input type="checkbox" name="confirm_similar" value="yes" required>
+                    I verified that this is a separate report and want to save it.</label>
+            </fieldset>
+        {% endif %}
         <p class="report-actions">
-            <button type="submit" name="action" value="edit">Back to editing</button>
+            <button type="submit" name="action" value="edit" formnovalidate>Back to editing</button>
             <button type="submit" name="action" value="save">Confirm and save report</button>
         </p>
-    {% else %}
+    {% elif not submission_conflict %}
         {# First submit control makes implicit Enter submission review, never add/save. #}
         <p><button type="submit" name="action" value="review">Review results</button></p>
         <h2>1. Report information</h2>
@@ -114,7 +131,7 @@ Panels are entry presets, not recommendations to order tests.</p>
 </form>
 <p><a href="{% url 'patients:detail' patient.pk %}">Return to patient</a></p>
 </div>
-{% if not reviewing %}
+{% if not reviewing and not submission_conflict %}
     {% for test in test_search_data %}{% if test.units %}<datalist id="unit-options-{{ test.id }}">
         {% for unit in test.units %}<option value="{{ unit }}"></option>{% endfor %}
     </datalist>{% endif %}{% endfor %}

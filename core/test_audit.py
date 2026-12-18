@@ -302,8 +302,10 @@ class AuditCorrectionTests(TestCase):
         self.assertEqual(RecordAudit.objects.get().record_id, record.pk)
 
     def test_result_web_creation_audited(self):
-        response = self.client.post(reverse('labs:result_create', args=[self.patient.pk]),
-            {'lab_test': self.test.pk, 'test_date': timezone.localdate().isoformat(),
+        url = reverse('labs:result_create', args=[self.patient.pk])
+        response = self.client.post(url,
+            {'submission_token': self.client.get(url).context['submission_token'],
+             'lab_test': self.test.pk, 'test_date': timezone.localdate().isoformat(),
              'value': '14', 'unit': '', 'reference_range': '', 'notes': ''})
         self.assertEqual(response.status_code, 302)
         record = LabResult.objects.exclude(pk=self.result.pk).get()
@@ -311,7 +313,9 @@ class AuditCorrectionTests(TestCase):
         self.assertEqual(RecordAudit.objects.get().record_id, record.pk)
 
     def report_payload(self):
-        return {'action': 'save', 'default_test_date': timezone.localdate().isoformat(),
+        url = reverse('labs:report_create', args=[self.patient.pk])
+        return {'submission_token': self.client.get(url).context['submission_token'],
+                'action': 'save', 'default_test_date': timezone.localdate().isoformat(),
                 'results-TOTAL_FORMS': '1', 'results-INITIAL_FORMS': '0',
                 'results-0-lab_test': self.test.pk, 'results-0-value': '15',
                 'results-0-test_date': '', 'results-0-unit': '',

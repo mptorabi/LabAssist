@@ -392,6 +392,7 @@ class LabResultCreateViewTests(TestCase):
 
         self.client.force_login(self.user)
 
+        self.data['submission_token'] = self.client.get(self.url).context['submission_token']
         # A submitted patient ID must not override the URL's patient.
         self.data["patient"] = str(self.other_patient.pk)
 
