@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from patients.models import Patient
+from .submissions import issue_token
 from .models import LabPanel, LabPanelItem, LabReport, LabResult, LabTest
 
 
@@ -39,6 +40,7 @@ class ReportWorkflowTests(TestCase):
 
     def payload(self, action="save"):
         return {
+            "submission_token": issue_token(self.user, self.patient, 'report'),
             "panels": self.panel.code,
             "action": action,
             "laboratory_name": "Synthetic Laboratory",
@@ -129,7 +131,10 @@ class ReportWorkflowTests(TestCase):
 
     def test_multiple_reports_preserve_history(self):
         self.client.post(self.url, self.payload())
-        self.client.post(self.url, self.payload())
+        second = self.payload('review')
+        response = self.client.post(self.url, second)
+        second.update(action='save', confirm_similar='yes', review_proof=response.context['review_proof'])
+        self.assertEqual(self.client.post(self.url, second).status_code, 302)
         self.assertEqual(self.patient.lab_reports.count(), 2)
         self.assertEqual(self.patient.lab_results.count(), 2)
 

@@ -37,11 +37,16 @@
     <p id="lab-test-search-status" role="status" aria-live="polite"></p>
 </div>
 
+{% if submission_conflict %}
+<p role="alert" class="errorlist">{{ submission_conflict }}</p>
+<p>Check the patient history before <a href="{% url 'labs:result_create' patient.pk %}">starting a new entry</a>.</p>
+{% endif %}
 <form method="post">
     {% csrf_token %}
+    <input type="hidden" name="submission_token" value="{{ submission_token }}">
     {{ form.as_p }}
 
-    <button type="submit">Save Lab Result</button>
+    {% if not submission_conflict %}<button type="submit">Save Lab Result</button>{% endif %}
 </form>
 
 <p>

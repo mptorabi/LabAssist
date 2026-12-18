@@ -1,0 +1,116 @@
+"""One transaction per form, independent of clinical similarity."""
+import json
+from contextlib import contextmanager
+from itertools import groupby
+from uuid import UUID, uuid4
+
+from django.core import signing
+from django.core.serializers.json import DjangoJSONEncoder
+from django.db import IntegrityError, transaction
+from django.utils.crypto import constant_time_compare, salted_hmac
+
+from .models import LabReport, LabResult, SubmissionReceipt
+
+
+class SubmissionConflict(Exception):
+    pass
+
+
+def _signer(user, patient, kind):
+    return signing.TimestampSigner(salt=f"labs.entry.v1:{kind}:{user.pk}:{patient.pk}")
+
+
+def issue_token(user, patient, kind):
+    return _signer(user, patient, kind).sign(uuid4().hex)
+
+
+def form_token(request, patient, kind):
+    if request.method == "POST":
+        tokens = request.POST.getlist("submission_token")
+        return tokens[0] if len(tokens) == 1 else ""
+    return issue_token(request.user, patient, kind)
+
+
+@contextmanager
+def submit_once(token, user, patient, kind):
+    try:
+        nonce = UUID(_signer(user, patient, kind).unsign(token, max_age=86400))
+    except (signing.BadSignature, ValueError) as exc:
+        raise SubmissionConflict("Invalid or expired form. Nothing was saved.") from exc
+
+    # INSERT first: avoid a read-then-write race and SQLite lock upgrades.
+    with transaction.atomic():
+        try:
+            with transaction.atomic():
+                SubmissionReceipt.objects.create(nonce=nonce)
+        except IntegrityError:
+            if not SubmissionReceipt.objects.filter(pk=nonce).exists():
+                raise
+            raise SubmissionConflict(
+                "This form was already saved. No additional record was created."
+            ) from None
+        yield  # Any exception rolls back the receipt, clinical records and audit.
+
+
+def _normalize(text):
+    return " ".join(text.split()).casefold()
+
+
+def _matches(patient, header, rows):
+    number = _normalize(header["report_number"])
+    lab = _normalize(header["laboratory_name"])
+    day = header["report_date"]
+    reports = LabReport.objects.filter(patient=patient).order_by("pk")
+    if number or (lab and day):
+        for pk, revision, other_number, other_lab, other_day in reports.values_list(
+            "pk", "revision", "report_number", "laboratory_name", "report_date"
+        ).iterator():
+            if (number and number == _normalize(other_number)) or (
+                lab and day and day == other_day and lab == _normalize(other_lab)
+            ):
+                yield pk, revision
+        return
+
+    # Sparse headers: compare complete multisets, not one shared result.
+    fields = ("lab_test_id", "test_date", "value", "unit")
+    expected = sorted((r["lab_test"].pk, r["test_date"], r["value"], r["unit"]) for r in rows)
+    first = expected[0]
+    candidates = reports.filter(
+        results__lab_test_id=first[0], results__test_date=first[1],
+        results__value=first[2], results__unit=first[3],
+    )
+    grouped = LabResult.objects.filter(patient=patient, report__in=candidates).order_by(
+        "report_id", "pk"
+    ).values_list("report_id", "report__revision", *fields)
+    for key, group in groupby(grouped.iterator(), lambda row: row[:2]):
+        if sorted(row[2:] for row in group) == expected:
+            yield key
+
+
+def review_challenge(user, patient, token, header, rows):
+    """Bind confirmation to this form, exact proposed content and match set."""
+    if user.has_perm("labs.view_labreport"):
+        matches = list(_matches(patient, header, rows))
+        if not matches:
+            return "", ""
+        warning = "A similar report exists for this patient. Verify the source before saving another report."
+    else:
+        # No existence oracle for someone who can enter but cannot read reports.
+        matches = None
+        warning = "You cannot view previous reports. Verify this is a separate report with an authorized reviewer."
+    values = [dict(row, lab_test=row["lab_test"].pk) for row in rows]
+    payload = json.dumps([token, header, values, matches], cls=DjangoJSONEncoder, sort_keys=True)
+    proof = salted_hmac("labs.review.v1", payload, algorithm="sha256").hexdigest()
+    return warning, proof
+
+
+class ReviewRequired(Exception):
+    """Abort the transaction without consuming the token."""
+
+
+def require_confirmation(data, proof):
+    if proof:
+        confirmed = data.getlist("confirm_similar") == ["yes"]
+        proofs = data.getlist("review_proof")
+        if not confirmed or len(proofs) != 1 or not constant_time_compare(proofs[0], proof):
+            raise ReviewRequired

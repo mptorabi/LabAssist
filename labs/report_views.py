@@ -5,7 +5,10 @@ from core.temporal import order_error
 from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import Paginator
-from django.db import transaction
+from .submissions import (
+    ReviewRequired, SubmissionConflict, form_token, require_confirmation,
+    review_challenge, submit_once,
+)
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_GET
 
@@ -85,6 +88,8 @@ def lab_report_create(request, patient_pk):
     review_rows = []
     reviewing = False
     entry_notice = ""
+    token = form_token(request, patient, "report")
+    warning = proof = conflict_message = ""
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -166,13 +171,21 @@ def lab_report_create(request, patient_pk):
                 elif action == 'save':
                     target, field = header_form, 'report_date'
                     try:
-                        with transaction.atomic():
+                        with submit_once(token, request.user, patient, "report"):
+                            warning, proof = review_challenge(
+                                request.user, patient, token, header_form.cleaned_data, review_rows
+                            )
+                            require_confirmation(request.POST, proof)
                             report = header_form.save(commit=False)
                             create_record(report, request.user)
                             for target, row in zip(completed, review_rows):
                                 field = 'test_date'
                                 result = LabResult(patient=patient, report=report, **row)
                                 create_record(result, request.user)
+                    except ReviewRequired:
+                        reviewing = True
+                    except SubmissionConflict as exc:
+                        conflict_message = str(exc)
                     except ValidationError as exc:
                         if set(getattr(exc, 'error_dict', {})) != {field}:
                             raise
@@ -180,8 +193,11 @@ def lab_report_create(request, patient_pk):
                         review_rows.clear()
                     else:
                         return redirect('patients:detail', pk=patient.pk)
-                else:
-                    reviewing = action == 'review'
+                elif action == 'review':
+                    reviewing = True
+                    warning, proof = review_challenge(
+                        request.user, patient, token, header_form.cleaned_data, review_rows
+                    )
         elif not error:
             error = "Choose an available action. Nothing was saved."
 
@@ -205,7 +221,9 @@ def lab_report_create(request, patient_pk):
         "review_rows": review_rows, "reviewing": reviewing,
         "entry_error": error, "entry_notice": entry_notice,
         "test_search_data": catalog,
-    })
+        "submission_token": token, "submission_conflict": conflict_message,
+        "similar_warning": warning, "review_proof": proof,
+    }, status=409 if conflict_message else 200)
 
 
 @login_required

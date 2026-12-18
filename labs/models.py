@@ -196,6 +196,15 @@ class LabPanelItem(models.Model):
     def __str__(self):
         return f"{self.panel.code}: {self.lab_test.code}"
 
+class SubmissionReceipt(models.Model):
+    """A consumed random form ID, not a clinical record or payload hash."""
+
+    nonce = models.UUIDField(primary_key=True, editable=False)
+
+    class Meta:
+        default_permissions = ()
+
+
 class LabReport(AttributedRecord):
     specimen = models.CharField(max_length=200, blank=True,
         help_text='Specimen exactly as reported; no default.')
