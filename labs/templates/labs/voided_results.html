@@ -5,7 +5,7 @@
 <p>Historical records only. Do not use these observations.</p>
 <ul>
 {% for row in page_obj %}
-<li><strong>VOIDED</strong> {{ row.voided_at }} — <a href="{% url 'labs:result_report' patient.pk row.pk %}">#{{ row.pk }} · {{ row.lab_test }} · {{ row.test_date|date:'Y-m-d' }}</a> · <a href="{% url 'labs:result_corrections' patient.pk row.pk %}">Audit history and reason</a></li>
+<li><strong>VOIDED</strong> {{ row.voided_at }} — <a href="{% url 'labs:result_report' patient.pk row.pk %}">#{{ row.pk }} · {{ row.lab_test }} · {{ row.test_date|date:'Y-m-d' }}</a> · <a href="{% url 'labs:result_corrections' patient.pk row.pk %}">Result status and history</a></li>
 {% empty %}<li>No voided results.</li>{% endfor %}
 </ul>
 {% include 'core/pagination.html' %}

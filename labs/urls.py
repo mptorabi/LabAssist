@@ -18,12 +18,8 @@ urlpatterns = [
         pdf_views.lab_report_pdf,
         name="report_pdf",
     ),
-    path('patients/<int:patient_pk>/reports/<int:pk>/corrections/', correction_view(
-        LabReport, ('patients.view_patient', 'labs.view_labreport', 'labs.view_labresult')
-    ), name='report_corrections'),
-    path('patients/<int:patient_pk>/results/<int:pk>/corrections/', correction_view(
-        LabResult, ('patients.view_patient', 'labs.view_labresult')
-    ), name='result_corrections'),
+    path('patients/<int:patient_pk>/reports/<int:pk>/corrections/', correction_view(LabReport), name='report_corrections'),
+    path('patients/<int:patient_pk>/results/<int:pk>/corrections/', correction_view(LabResult), name='result_corrections'),
     path(
         "patients/<int:patient_pk>/reports/",
         report_views.lab_report_list,

@@ -1,5 +1,6 @@
 from django.db.models import Q
 from core.search import search_query
+from core.access import CREATE, REPORT_READ
 from core.audit import create_record
 from core.temporal import order_error
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -55,10 +56,7 @@ def _submitted_rows(data, formset):
 
 @never_cache
 @login_required
-@permission_required(
-    ("patients.view_patient", "labs.view_labresult", "labs.add_labresult", "labs.add_labreport"),
-    raise_exception=True,
-)
+@permission_required(CREATE['labs.labreport'], raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def lab_report_create(request, patient_pk, report_pk=None):
     if report_pk is not None and not request.user.has_perms(PERMISSIONS):
@@ -258,11 +256,9 @@ def lab_report_create(request, patient_pk, report_pk=None):
     }, status=409 if conflict_message else 200)
 
 
+@never_cache
 @login_required
-@permission_required(
-    ("patients.view_patient", "labs.view_labresult", "labs.view_labreport"),
-    raise_exception=True,
-)
+@permission_required(REPORT_READ, raise_exception=True)
 @require_GET
 def lab_report_list(request, patient_pk):
     patient = get_object_or_404(Patient, pk=patient_pk)
@@ -278,11 +274,9 @@ def lab_report_list(request, patient_pk):
     })
 
 
+@never_cache
 @login_required
-@permission_required(
-    ("patients.view_patient", "labs.view_labresult", "labs.view_labreport"),
-    raise_exception=True,
-)
+@permission_required(REPORT_READ, raise_exception=True)
 @require_GET
 def lab_report_detail(request, patient_pk, report_pk):
     report = get_object_or_404(
@@ -290,7 +284,11 @@ def lab_report_detail(request, patient_pk, report_pk):
         pk=report_pk,
         patient_id=patient_pk,
     )
-    results = report.results.select_related('lab_test').order_by('test_date', 'lab_test__name', 'pk')
+    if report.results.exclude(patient_id=patient_pk).exists():
+        return HttpResponse('Report unavailable: inconsistent patient links require review.',
+                            status=409, content_type='text/plain; charset=utf-8')
+    results = (report.results.filter(patient_id=patient_pk).select_related('lab_test')
+               .order_by('test_date', 'lab_test__name', 'pk'))
     query = search_query(request)
     if query:
         results = results.filter(Q(lab_test__name__icontains=query) | Q(lab_test__code__icontains=query))

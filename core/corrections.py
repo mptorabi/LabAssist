@@ -7,6 +7,8 @@ from django.db import OperationalError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 from .audit import EDITABLE, StaleRecord, correct_record
+from django.views.decorators.cache import never_cache
+from .access import READ, can_review
 from .models import RecordAudit
 
 
@@ -34,7 +36,7 @@ class CorrectionForm(forms.ModelForm):
         return value
 
 
-def correction_view(model, view_permissions):
+def correction_view(model):
     label = model._meta.label_lower
     fields = EDITABLE[label]
     form_class = modelform_factory(model, form=CorrectionForm, fields=fields,
@@ -42,17 +44,18 @@ def correction_view(model, view_permissions):
                  for name in ('date_of_birth', 'report_date', 'test_date', 'height_measured_on',
                               'weight_measured_on', 'medications_as_of', 'conditions_as_of') if name in fields})
 
+    @never_cache
     @login_required
-    @permission_required(view_permissions, raise_exception=True)
+    @permission_required(READ[label], raise_exception=True)
     @require_http_methods(['GET', 'POST'])
     def view(request, pk, patient_pk=None):
         filters = {'pk': pk}
         if patient_pk is not None:
             filters['patient_id'] = patient_pk
-        record = get_object_or_404(model, **filters)
         can_change = request.user.has_perm(f'{model._meta.app_label}.change_{model._meta.model_name}')
         if request.method == 'POST' and not can_change:
             raise PermissionDenied
+        record = get_object_or_404(model, **filters)
         form = form_class(request.POST if request.method == 'POST' else None,
                           instance=record, initial={'revision': record.revision})
         status = 200
@@ -78,8 +81,10 @@ def correction_view(model, view_permissions):
             can_change = False
             if request.method == 'POST' and status == 200:
                 status = 409
-        history = Paginator(RecordAudit.objects.filter(
-            record_type=label, record_id=record.pk), 25).get_page(request.GET.get('page'))
+        history = None
+        if can_review(request.user, record):
+            events = RecordAudit.objects.filter(record_type=label, record_id=record.pk)
+            history = Paginator(events, 25).get_page(request.GET.get('page'))
         return render(request, 'core/record_correction.html', {
             'record': record, 'form': form, 'can_change': can_change,
             'history': history, 'record_label': model._meta.verbose_name,

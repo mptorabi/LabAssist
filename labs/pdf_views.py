@@ -8,16 +8,14 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from core.access import REPORT_READ
 from .models import LabReport, LabResult
 from .pdf_export import UnsupportedPDFText, render_report_pdf
 
 
 @never_cache
 @login_required
-@permission_required(
-    ("patients.view_patient", "labs.view_labreport", "labs.view_labresult"),
-    raise_exception=True,
-)
+@permission_required(REPORT_READ, raise_exception=True)
 @require_GET
 def lab_report_pdf(request, patient_pk, report_pk):
     # Materialize one SQLite read transaction, then release it before rendering.

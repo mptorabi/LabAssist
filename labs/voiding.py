@@ -11,12 +11,12 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
+from core.access import RESULT_READ
 from core.audit import StaleRecord, log, snapshot
 from patients.models import Patient
 from .models import LabResult
 
-READ = ('patients.view_patient', 'labs.view_labresult')
-VOID = (*READ, 'labs.void_labresult')
+VOID = (*RESULT_READ, 'labs.void_labresult')
 STALE = 'Result changed or already voided. Reload the result and review its history.'
 
 
@@ -88,7 +88,7 @@ def result_void(request, patient_pk, result_pk):
 
 @never_cache
 @login_required
-@permission_required(READ, raise_exception=True)
+@permission_required(RESULT_READ, raise_exception=True)
 @require_GET
 def voided_results(request, patient_pk):
     patient = get_object_or_404(Patient, pk=patient_pk)

@@ -33,7 +33,7 @@
         </dl>
 
         {% if result.voided_at %}
-        <p role="alert"><strong>VOIDED — do not use this result.</strong> Voided {{ result.voided_at }}. See history for the reason and actor.</p>
+        <p role="alert"><strong>VOIDED — do not use this result.</strong> Voided {{ result.voided_at }}. Authorized reviewers can see the reason and actor in history.</p>
         {% elif perms.labs.void_labresult %}
         <p><a href="{% url 'labs:result_void' patient.pk result.pk %}">Void this result</a></p>
         {% endif %}
