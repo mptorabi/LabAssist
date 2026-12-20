@@ -5,6 +5,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
+from .access import CREATE, READ
 from .models import RecordAudit
 
 EDITABLE = {
@@ -39,7 +40,7 @@ def log(record, actor, action, reason, before):
 def create_record(record, actor):
     if record.pk or not actor.is_authenticated:
         raise ValueError('A new record and authenticated actor are required.')
-    if not actor.has_perm(f'{record._meta.app_label}.add_{record._meta.model_name}'):
+    if not actor.has_perms(CREATE[record._meta.label_lower]):
         raise PermissionDenied
     record.created_by = actor
     record.full_clean()
@@ -53,7 +54,8 @@ def correct_record(model, pk, revision, values, reason, actor):
     reason = reason.strip()
     if not actor.is_authenticated or not reason or len(reason) > 1000:
         raise ValidationError('A correction reason and authenticated actor are required.')
-    if not actor.has_perm(f'{model._meta.app_label}.change_{model._meta.model_name}'):
+    change = f'{model._meta.app_label}.change_{model._meta.model_name}'
+    if not actor.has_perms((*READ[model._meta.label_lower], change)):
         raise PermissionDenied
     allowed = EDITABLE[model._meta.label_lower]
     if set(values) - set(allowed):

@@ -2,9 +2,9 @@
 {% block content %}
 <h1>{{ record_label|capfirst }} #{{ record.pk }} — corrections and history</h1>
 <p>{{ record }}. <a href="{% url 'patients:detail' patient_id %}">Return to patient #{{ patient_id }}</a></p>
-<p>Created by: {{ record.created_by|default:'Unknown / legacy or external record' }}. Current revision: {{ record.revision }}.</p>
+<p>{% if history is not None %}Created by: {{ record.created_by|default:'Unknown / legacy or external record' }}. {% endif %}Current revision: {{ record.revision }}.</p>
 <p>Correct transcription only against the source record. Patient, report and test identities cannot be reassigned here. Units and values are never converted automatically.</p>
-{% if record.voided_at %}<p role="alert"><strong>VOIDED — do not use this result.</strong> Corrections are disabled. See the audit event below.</p>{% endif %}
+{% if record.voided_at %}<p role="alert"><strong>VOIDED — do not use this result.</strong> Corrections are disabled.</p>{% endif %}
 {% if record.replaced_by_id %}<p role="alert">REPLACED — corrections disabled. <a href="{% url 'labs:report_detail' patient_id record.replaced_by_id %}">View successor #{{ record.replaced_by_id }}</a></p>{% endif %}
 {% if can_change %}
 <form method="post">{% csrf_token %}
@@ -13,6 +13,9 @@
 </form>
 {% endif %}
 <h2>Recorded history</h2>
+{% if history is None %}
+<p>Audit details are restricted. Contact an authorized reviewer.</p>
+{% else %}
 <p>History begins with this release. No prior creator or changes have been inferred. Snapshots contain sensitive patient data.</p>
 {% for event in history %}
 <section>
@@ -27,4 +30,5 @@
 {% empty %}<p>No application audit events recorded for this record yet.</p>{% endfor %}
 {% if history.has_previous %}<a href="?page={{ history.previous_page_number }}">Newer events</a>{% endif %}
 {% if history.has_next %}<a href="?page={{ history.next_page_number }}">Older events</a>{% endif %}
+{% endif %}
 {% endblock %}

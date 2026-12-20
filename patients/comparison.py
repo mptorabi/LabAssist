@@ -3,6 +3,8 @@ from django import forms
 from django.contrib.auth.decorators import login_required, permission_required
 from django.shortcuts import get_object_or_404, render
 
+from django.views.decorators.cache import never_cache
+from core.access import RESULT_READ
 from labs.history import grouped_history
 from labs.models import LabTest
 from .models import Patient
@@ -39,9 +41,9 @@ def comparison_sections(results, *, show_report_context=False):
     return sections
 
 
+@never_cache
 @login_required
-@permission_required('patients.view_patient', raise_exception=True)
-@permission_required('labs.view_labresult', raise_exception=True)
+@permission_required(RESULT_READ, raise_exception=True)
 def patient_comparison(request, pk):
     patient = get_object_or_404(Patient, pk=pk)
     form = ComparisonForm(request.GET if request.GET else None, patient=patient)

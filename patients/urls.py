@@ -8,7 +8,7 @@ app_name = "patients"
 
 urlpatterns = [
     path('<int:pk>/comparison/', patient_comparison, name='comparison'),
-    path('<int:pk>/corrections/', correction_view(Patient, ('patients.view_patient',)), name='corrections'),
+    path('<int:pk>/corrections/', correction_view(Patient), name='corrections'),
     path("", views.patient_list, name="list"),
     path("new/", views.patient_create, name="create"),
     path("<int:pk>/", views.patient_detail, name="detail"),

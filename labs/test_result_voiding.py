@@ -165,6 +165,8 @@ class ResultVoidTests(TestCase):
             with self.assertRaises(StaleRecord):
                 correct_record(LabResult, result.pk, revision, {'value': 'new'}, 'reason', self.user)
         self.assertEqual(self.client.post(self.history, {'revision': 1}).status_code, 409)
+        self.assertNotContains(self.client.get(self.history), self.reason)
+        self.user.user_permissions.add(Permission.objects.get(codename='view_recordaudit'))
         page = self.client.get(self.history)
         self.assertContains(page, self.reason)
         self.assertNotContains(page, 'Save correction and reason')

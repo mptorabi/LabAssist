@@ -1,6 +1,8 @@
 from django.core.paginator import Paginator
 from django.db.models import Q
 from core.search import search_query
+from django.views.decorators.cache import never_cache
+from core.access import CREATE, PATIENT_READ, RESULT_READ
 from core.audit import create_record
 from django.contrib.auth.decorators import login_required, permission_required
 from django.shortcuts import get_object_or_404, redirect, render
@@ -10,9 +12,9 @@ from labs.history import build_history
 from .models import Patient
 
 
+@never_cache
 @login_required
-@permission_required("patients.view_patient", raise_exception=True)
-@permission_required("labs.view_labresult", raise_exception=True)
+@permission_required(RESULT_READ, raise_exception=True)
 def patient_lab_history(request, pk, lab_test_pk):
     patient = get_object_or_404(Patient, pk=pk)
     lab_test = get_object_or_404(LabTest, pk=lab_test_pk)
@@ -39,8 +41,9 @@ def patient_lab_history(request, pk, lab_test_pk):
         },
     )
 
+@never_cache
 @login_required
-@permission_required("patients.view_patient", raise_exception=True)
+@permission_required(PATIENT_READ, raise_exception=True)
 def patient_list(request):
     query = search_query(request)
     patients = Patient.objects.all().order_by('full_name', 'pk')
@@ -57,9 +60,9 @@ def patient_list(request):
         {"patients": page, "page_obj": page, "query": query},
     )
 
+@never_cache
 @login_required
-@permission_required("patients.view_patient", raise_exception=True)
-@permission_required("patients.add_patient", raise_exception=True)
+@permission_required(CREATE['patients.patient'], raise_exception=True)
 def patient_create(request):
     if request.method == "POST":
         form = PatientForm(request.POST)
@@ -76,8 +79,9 @@ def patient_create(request):
         {"form": form},
     )
 
+@never_cache
 @login_required
-@permission_required("patients.view_patient", raise_exception=True)
+@permission_required(PATIENT_READ, raise_exception=True)
 def patient_detail(request, pk):
     patient = get_object_or_404(Patient, pk=pk)
 

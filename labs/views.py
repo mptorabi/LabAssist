@@ -1,3 +1,5 @@
+from django.views.decorators.cache import never_cache
+from core.access import CREATE, RESULT_READ
 from core.audit import create_record
 from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required, permission_required
@@ -11,15 +13,9 @@ from .models import LabResult
 from .submissions import SubmissionConflict, form_token, submit_once
 
 
+@never_cache
 @login_required
-@permission_required(
-    (
-        "patients.view_patient",
-        "labs.view_labresult",
-        "labs.add_labresult",
-    ),
-    raise_exception=True,
-)
+@permission_required(CREATE['labs.labresult'], raise_exception=True)
 def lab_result_create(request, patient_pk):
     patient = get_object_or_404(Patient, pk=patient_pk)
 
@@ -59,14 +55,9 @@ def lab_result_create(request, patient_pk):
     )
 
 
+@never_cache
 @login_required
-@permission_required(
-    (
-        "patients.view_patient",
-        "labs.view_labresult",
-    ),
-    raise_exception=True,
-)
+@permission_required(RESULT_READ, raise_exception=True)
 def lab_result_report(request, patient_pk, result_pk):
     result = get_object_or_404(
         LabResult.objects.select_related("patient", "lab_test"),
