@@ -262,7 +262,7 @@ def lab_report_create(request, patient_pk, report_pk=None):
 @require_GET
 def lab_report_list(request, patient_pk):
     patient = get_object_or_404(Patient, pk=patient_pk)
-    reports = patient.lab_reports.select_related('replaces').order_by("-created_at", "-pk")
+    reports = patient.lab_reports.select_related('replaces', 'replaced_by').order_by("-created_at", "-pk")
     query = search_query(request)
     if query:
         reports = reports.filter(Q(laboratory_name__icontains=query) | Q(report_number__icontains=query))
@@ -280,11 +280,11 @@ def lab_report_list(request, patient_pk):
 @require_GET
 def lab_report_detail(request, patient_pk, report_pk):
     report = get_object_or_404(
-        LabReport.objects.select_related("patient"),
+        LabReport.objects.select_related("patient", "replaces", "replaced_by"),
         pk=report_pk,
         patient_id=patient_pk,
     )
-    if report.results.exclude(patient_id=patient_pk).exists():
+    if report.has_foreign_replacement or report.results.exclude(patient_id=patient_pk).exists():
         return HttpResponse('Report unavailable: inconsistent patient links require review.',
                             status=409, content_type='text/plain; charset=utf-8')
     results = (report.results.filter(patient_id=patient_pk).select_related('lab_test')

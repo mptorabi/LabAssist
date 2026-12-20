@@ -24,10 +24,10 @@ class ReplacementForm(forms.Form):
 
 def source_state(report, patient):
     """Bind the signed entry nonce to the reviewed versions, including already voided rows."""
+    if report.replaced_by_id or report.patient_id != patient.pk or report.has_foreign_replacement:
+        raise SubmissionConflict(CONFLICT)
     rows = list(report.results.select_related('lab_test').order_by('pk'))
-    if report.replaced_by_id or report.patient_id != patient.pk or any(
-        row.patient_id != patient.pk for row in rows
-    ):
+    if any(row.patient_id != patient.pk for row in rows):
         raise SubmissionConflict(CONFLICT)
     state = (patient.revision, report.pk, report.revision,
              [(row.pk, row.revision, row.voided_at is not None) for row in rows])
@@ -52,6 +52,11 @@ def retire_source(*, source, successor, patient, actor, kind, reason):
     if target.update(revision=F('revision') + 1) != 1:
         raise SubmissionConflict(CONFLICT)
     patient.refresh_from_db(fields=['revision'])
+    # Discard any reverse one-to-one cache populated before the write lock.
+    # Keep the pre-claim revision for comparison with the reviewed state.
+    reviewed_revision = source.revision
+    source.refresh_from_db()
+    source.revision = reviewed_revision
     current, active = source_state(source, patient)
     if current != kind:
         raise SubmissionConflict(CONFLICT)

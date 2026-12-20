@@ -19,10 +19,14 @@ Panel presets are data-entry shortcuts, not clinical recommendations.
 - Patient history and comparison of up to four tests, using the same conservative
   [chart eligibility rules](docs/phase-6c/6c1-data-contract.md). A missing chart
   does not mean missing data: check the table for the recorded value and reason.
-- Attributed corrections and offline PDF export of recorded data.
+- Date checks, submission replay protection and review of similar reports.
+- Attributed corrections, audited result voiding and whole-report replacement.
+- Offline report PDFs with eligible earlier history. Voided values are excluded;
+  previously exported files are not updated automatically.
+- Separate [audit access requirements](docs/phase-6c/6c6-data-contract.md).
 
-Automated evidence-based interpretation, OCR, complete structured microbiology
-results and audited voiding are **not implemented**.
+Automated evidence-based interpretation, OCR and complete structured microbiology
+results are **not implemented**.
 Catalogue coverage is partial, not a claim of clinical completeness.
 
 ## Start here
@@ -45,7 +49,7 @@ production web server. `--insecure` serves bundled CSS/JavaScript while `DEBUG`
 remains false; it does not enable HTTPS. Never bind this profile to `0.0.0.0` or
 publish it to a network. See the setup guide for limitations.
 
-This phase was validated with Python 3.11.16. Django's supported Python
+Phase 6C.1 was validated with Python 3.11.16. Django's supported Python
 versions still apply; `requirements.txt` currently permits Django 5.2.x rather
 than locking an exact dependency environment.
 
@@ -63,6 +67,8 @@ dependencies from a trusted source if not already present. Then run:
 .\.venv\Scripts\python.exe -m pip install -r requirements-test.txt
 .\.venv\Scripts\python.exe manage.py check
 .\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
+.\.venv\Scripts\python.exe manage.py migrate --check
+.\.venv\Scripts\python.exe manage.py test labs.test_consolidation -v 2
 .\.venv\Scripts\python.exe manage.py test
 ```
 
@@ -76,7 +82,8 @@ permanent product requirement.
 - [Local setup, secrets and safe updates](docs/local-setup.md)
 - [Backup and restore](docs/backup-restore.md)
 - [Product requirements and phase 1 status](docs/product_requirements.md)
-- [Phase 6C.1 changes, decisions and validation](docs/phase-6c/6c1-changelog.md)
+- [Phase 6C overview and consolidation requirements](docs/phase-6c/6c7-requirements.md)
+- [Report integrity and recovery guidance](docs/phase-6c/6c7-data-contract.md)
 - [Catalogue user guide](docs/catalog/USER-CATALOG.md)
 - [Phase 1 change and validation report](docs/phase-1-validation.md)
 
