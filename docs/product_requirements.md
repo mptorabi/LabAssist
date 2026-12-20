@@ -1,5 +1,9 @@
 # LabAssist Product Requirements
 
+The Phase 1 status and milestones below are historical. See the
+[Phase 6C overview](phase-6c/6c7-requirements.md) for subsequent changes to
+correction, PDF export, voiding, replacement and audit access.
+
 ## Product goal
 
 Help non-specialist users enter laboratory results easily,

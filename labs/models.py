@@ -268,6 +268,9 @@ class LabReport(AttributedRecord):
             if error:
                 errors['report_date'] = error
 
+        if self.patient_id and self.has_foreign_replacement:
+            errors['__all__'] = 'Replacement reports must belong to the same patient.'
+
         if self.pk and self.patient_id:
             has_results_for_other_patient = (
                 self.results
@@ -283,6 +286,14 @@ class LabReport(AttributedRecord):
 
         if errors:
             raise ValidationError(errors)
+
+    @property
+    def has_foreign_replacement(self):
+        """Check immediate links in both directions before showing report IDs."""
+        previous = getattr(self, 'replaces', None) if self.pk else None
+        successor = getattr(self, 'replaced_by', None)
+        return ((previous is not None and previous.patient_id != self.patient_id)
+                or (successor is not None and successor.patient_id != self.patient_id))
 
     def __str__(self):
         return f"Lab report #{self.pk} — Patient #{self.patient_id}"

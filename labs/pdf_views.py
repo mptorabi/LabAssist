@@ -21,13 +21,13 @@ def lab_report_pdf(request, patient_pk, report_pk):
     # Materialize one SQLite read transaction, then release it before rendering.
     with transaction.atomic():
         report = get_object_or_404(
-            LabReport.objects.select_related("patient"),
+            LabReport.objects.select_related("patient", "replaces"),
             pk=report_pk, patient_id=patient_pk,
         )
         if report.replaced_by_id:
             return HttpResponse('Report replaced. Open its successor from the report history.',
                                 status=409, content_type='text/plain; charset=utf-8')
-        if report.results.exclude(patient_id=patient_pk).exists():
+        if report.has_foreign_replacement or report.results.exclude(patient_id=patient_pk).exists():
             return HttpResponse(
                 "PDF export unavailable: inconsistent patient links require review. "
                 "No PDF was generated.",
