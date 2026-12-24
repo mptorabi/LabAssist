@@ -87,7 +87,9 @@ An inequality is not an exact observation. Ambiguous input must remain
 recordable without a guessed value. Neither old records nor their audit events
 may be reinterpreted during an upgrade. Phase 7A.1 changes documentation only.
 
-[Phase 7A.2](phase-7a/7a2-requirements.md) adds optional storage only. Existing and newly transcribed results must retain NULL derived fields. No parser, backfill, new entry controls or clinical interpretation is enabled.
+[Phase 7A.2](phase-7a/7a2-requirements.md) adds optional storage only. Existing and newly transcribed results must retain NULL derived fields.
+
+[Phase 7A.3](phase-7a/7a3-requirements.md) supplies an offline V1 parser. It must preserve the transcription, distinguish bounds from exact numbers and report uncertainty without guessing. Only trusted, test-specific profiles may introduce extra shapes or codes. The parser is not invoked by application workflows. No backfill, new entry controls or clinical interpretation is enabled.
 
 ## Explanations and clinical boundaries
 
