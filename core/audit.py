@@ -5,6 +5,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
+from labs.structured_schema_v1 import FIELDS
+from labs.structured_storage import require_unprocessed, unprocessed
 from .access import CREATE, READ
 from .models import RecordAudit
 
@@ -25,6 +27,9 @@ class StaleRecord(Exception):
 def snapshot(record):
     data = {f.attname: getattr(record, f.attname) for f in record._meta.concrete_fields
             if f.name not in ('created_at', 'updated_at', 'revision', 'created_by')}
+    if record._meta.label_lower == 'labs.labresult' and unprocessed(record):
+        for name in FIELDS:
+            data.pop(name, None)
     return json.loads(json.dumps(data, cls=DjangoJSONEncoder))
 
 
@@ -42,6 +47,8 @@ def create_record(record, actor):
         raise ValueError('A new record and authenticated actor are required.')
     if not actor.has_perms(CREATE[record._meta.label_lower]):
         raise PermissionDenied
+    if record._meta.label_lower == 'labs.labresult':
+        require_unprocessed(record)
     record.created_by = actor
     record.full_clean()
     record.save()
@@ -71,6 +78,10 @@ def correct_record(model, pk, revision, values, reason, actor):
         raise StaleRecord('This record changed. Reload and compare before correcting it.')
     record = model.objects.get(pk=pk)
     before = snapshot(record)
+    if model._meta.label_lower == 'labs.labresult' and any(
+        name in values and values[name] != getattr(record, name) for name in ('value', 'result_kind')
+    ):
+        require_unprocessed(record)
     for name, value in values.items():
         setattr(record, name, value)
     record.full_clean()
