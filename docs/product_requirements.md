@@ -78,7 +78,7 @@ Users must be able to record tests that are not in the catalogue.
 - Preserve existing standalone results when introducing report grouping.
 - Avoid silently changing historical results when catalogue entries change.
 
-## Phase 7A — Structured results (planned)
+## Phase 7A — Structured results
 
 [7A.1 requirements and delivery sequence](phase-7a/7a1-requirements.md) and
 [the proposed data contract](phase-7a/7a1-data-contract.md) define a derived
@@ -86,6 +86,8 @@ representation alongside the recorded text and explicit classification.
 An inequality is not an exact observation. Ambiguous input must remain
 recordable without a guessed value. Neither old records nor their audit events
 may be reinterpreted during an upgrade. Phase 7A.1 changes documentation only.
+
+[Phase 7A.2](phase-7a/7a2-requirements.md) adds optional storage only. Existing and newly transcribed results must retain NULL derived fields. No parser, backfill, new entry controls or clinical interpretation is enabled.
 
 ## Explanations and clinical boundaries
 

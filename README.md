@@ -85,6 +85,7 @@ permanent product requirement.
 - [Phase 6C overview and consolidation requirements](docs/phase-6c/6c7-requirements.md)
 - [Report integrity and recovery guidance](docs/phase-6c/6c7-data-contract.md)
 - [Phase 7A.1 structured result architecture](docs/phase-7a/7a1-requirements.md) (design only; no parser or schema change)
+- [Phase 7A.2 structured result storage](docs/phase-7a/7a2-requirements.md) (migration 0014; no parsing or backfill)
 - [Catalogue user guide](docs/catalog/USER-CATALOG.md)
 - [Phase 1 change and validation report](docs/phase-1-validation.md)
 

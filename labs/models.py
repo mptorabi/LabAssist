@@ -3,6 +3,8 @@ from django.db import models
 from django.core.exceptions import ValidationError
 from core.temporal import LINKED_CONFLICT, changed, is_day, order_error, validate_day
 from patients.models import Patient
+from . import structured_schema_v1 as v1
+from .structured_storage import validate_structure
 
 
 def _birth(patient_id):
@@ -310,6 +312,16 @@ class LabResultQuerySet(models.QuerySet):
 
 class LabResult(AttributedRecord):
     objects = LabResultQuerySet.as_manager()
+    parse_status = v1.field('parse_status')
+    parser_version = v1.field('parser_version')
+    rule_set_key = v1.field('rule_set_key')
+    parse_reason = v1.field('parse_reason')
+    structured_kind = v1.field('structured_kind')
+    comparison_operator = v1.field('comparison_operator')
+    number_text = v1.field('number_text')
+    lower_text = v1.field('lower_text')
+    upper_text = v1.field('upper_text')
+    result_code = v1.field('result_code')
     voided_at = models.DateTimeField(null=True, blank=True, editable=False)
     RESULT_KINDS = [('', 'Not classified'), ('numeric', 'Numeric'),
                     ('qualitative', 'Qualitative'), ('text', 'Text')]
@@ -362,6 +374,12 @@ class LabResult(AttributedRecord):
         verbose_name = "Lab result"
         permissions = [('void_labresult', 'Can void a lab result')]
         verbose_name_plural = "Lab results"
+        constraints = [v1.constraint()]
+
+    def clean_fields(self, exclude=None):
+        # Reject float and boolean inputs before Django coerces them to text/int.
+        validate_structure(self)
+        super().clean_fields(exclude=exclude)
 
     def clean(self):
         super().clean()
