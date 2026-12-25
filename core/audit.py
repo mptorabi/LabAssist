@@ -5,6 +5,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
+from labs.structured_parser import derive, verify_structure
 from labs.structured_schema_v1 import FIELDS
 from labs.structured_storage import require_unprocessed, unprocessed
 from .access import CREATE, READ
@@ -41,6 +42,18 @@ def log(record, actor, action, reason, before):
     )
 
 
+def _derive_result(record):
+    source = record.value, record.result_kind, record.lab_test_id
+    try:
+        fields = derive(*source).storage_fields()
+        verify_structure(*source, fields)
+    except ValueError as exc:
+        raise ValidationError('Invalid result source or derived structure.') from exc
+    # Assign every column, including NULLs that retire a previous payload.
+    for name in FIELDS:
+        setattr(record, name, fields[name])
+
+
 @transaction.atomic
 def create_record(record, actor):
     if record.pk or not actor.is_authenticated:
@@ -49,6 +62,7 @@ def create_record(record, actor):
         raise PermissionDenied
     if record._meta.label_lower == 'labs.labresult':
         require_unprocessed(record)
+        _derive_result(record)
     record.created_by = actor
     record.full_clean()
     record.save()
@@ -78,16 +92,19 @@ def correct_record(model, pk, revision, values, reason, actor):
         raise StaleRecord('This record changed. Reload and compare before correcting it.')
     record = model.objects.get(pk=pk)
     before = snapshot(record)
-    if model._meta.label_lower == 'labs.labresult' and any(
+    rederive = model._meta.label_lower == 'labs.labresult' and any(
         name in values and values[name] != getattr(record, name) for name in ('value', 'result_kind')
-    ):
-        require_unprocessed(record)
+    )
     for name, value in values.items():
         setattr(record, name, value)
+    updates = [*values, 'updated_at']
+    if rederive:
+        _derive_result(record)
+        updates.extend(FIELDS)
     record.full_clean()
     if snapshot(record) == before:
         raise ValidationError('No changes were supplied. Nothing was saved.')
     record.updated_at = timezone.now()
-    record.save(update_fields=[*values, 'updated_at'])
+    record.save(update_fields=updates)
     log(record, actor, 'correct', reason, before)
     return record

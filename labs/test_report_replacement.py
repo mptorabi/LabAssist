@@ -139,6 +139,26 @@ class ReplacementTests(TestCase):
         self.assertEqual(event.revision, 1)
         self.assertEqual(SubmissionReceipt.objects.count(), 1)
 
+    def test_successor_uses_own_structure_and_preserves_retired_bound(self):
+        correct_record(LabResult, self.row.pk, 0, {'value': '<5', 'result_kind': 'numeric'},
+                       'Synthetic correction', self.user)
+        data = self.reviewed()
+        data['results-0-result_kind'] = 'numeric'
+        data['action'] = 'confirm'
+        stale = self.client.post(self.replace, data)
+        self.assertTrue(stale.context['reviewing'])
+        self.assertFalse(SubmissionReceipt.objects.exists())
+        data['review_proof'] = stale.context['review_proof']
+        self.assertEqual(self.client.post(self.replace, data).status_code, 302)
+        self.row.refresh_from_db()
+        self.assertIsNotNone(self.row.voided_at)
+        self.assertEqual((self.row.number_text, self.row.comparison_operator), ('5', 'lt'))
+        event = RecordAudit.objects.get(action='void', record_id=self.row.pk)
+        self.assertEqual(event.before['comparison_operator'], event.after['comparison_operator'])
+        successor = LabResult.objects.active().get()
+        self.assertEqual((successor.structured_kind, successor.number_text), ('exact', '12.5'))
+        self.assertIsNone(successor.comparison_operator)
+
     def test_existing_void_is_not_overwritten(self):
         void_result(actor=self.user, patient_pk=self.patient.pk, result_pk=self.row.pk,
                     revision=0, reason='Earlier reason')

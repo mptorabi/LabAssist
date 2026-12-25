@@ -98,17 +98,18 @@ class StructuredStorageTests(TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(IntegrityError), transaction.atomic():
                 LabResult.objects.filter(pk=row.pk).update(**invalid)
 
-    def test_legacy_create_and_correction_remain_unprocessed(self):
+    def test_audited_create_and_source_correction_derive_structure(self):
         self.assertFalse(set(FIELDS).intersection(LabResultForm.base_fields))
         row = create_record(self.row(), self.actor)
         self.assertEqual(row.value, '  1.00 ')
-        self.assertFalse(set(FIELDS).intersection(RecordAudit.objects.get().after))
+        self.assertEqual(RecordAudit.objects.get().after, snapshot(row))
+        self.assertEqual(row.number_text, '1')
         row = correct_record(LabResult, row.pk, 0, {'value': ' ۱۲.۳۰ '}, 'Synthetic', self.actor)
         row.refresh_from_db()
         self.assertEqual(row.value, ' ۱۲.۳۰ ')
-        self.assertTrue(all(getattr(row, name) is None for name in FIELDS))
+        self.assertEqual(row.number_text, '12.3')
         event = RecordAudit.objects.get(revision=1)
-        self.assertFalse(set(FIELDS).intersection(event.before, event.after))
+        self.assertEqual(event.before['number_text'], '1')
         self.assertEqual(event.after, snapshot(row))
 
     def test_create_cannot_supply_payload(self):
@@ -117,9 +118,9 @@ class StructuredStorageTests(TestCase):
         self.assertFalse(LabResult.objects.exists())
         self.assertFalse(RecordAudit.objects.exists())
 
-    def test_source_correction_rolls_back_and_void_preserves_payload(self):
+    def test_invalid_correction_rolls_back_and_void_preserves_payload(self):
         row = self.round_trip(self.row(**EXACT))
-        for changes in ({'value': '2'}, {'result_kind': ''}, {'number_text': '2'}):
+        for changes in ({'value': '  '}, {'result_kind': 'invalid'}, {'number_text': '2'}):
             with self.assertRaises(ValidationError):
                 correct_record(LabResult, row.pk, 0, changes, 'Synthetic', self.actor)
         row.refresh_from_db()

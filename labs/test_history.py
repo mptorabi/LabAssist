@@ -20,6 +20,19 @@ class HistoryTests(SimpleTestCase):
                                patient_id=patient, lab_test_id=test, report=report,
                                result_kind='numeric', reference_range='')
 
+    def test_structure_can_only_narrow_plot_eligibility(self):
+        from .structured_parser import derive
+        legacy, current = self.row(), self.row(pk=2, value='12.50')
+        exact = derive(current.value, 'numeric', current.lab_test_id).storage_fields()
+        vars(current).update(exact)
+        self.assertEqual(build_history([legacy, current])['history_charts'][0]['count'], 2)
+        for changes in [dict(number_text='12.6'), dict(number_text='12.50'), dict(parser_version=None),
+                        dict(structured_kind='bound', comparison_operator='lt'),
+                        dict(parse_status='unsupported', parse_reason='syntax', structured_kind=None,
+                             number_text=None), dict(value='≤12.50')]:
+            vars(current).update({**exact, **changes})
+            self.assertFalse(build_history([legacy, current])['history_charts'])
+
     def test_plain_decimals(self):
         for text in ['0', '-2', '+3', '.25', '12.', ' 12.50 ']:
             self.assertEqual(numeric_value(text), Decimal(text.strip()))

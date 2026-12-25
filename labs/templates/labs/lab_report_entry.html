@@ -41,7 +41,7 @@ Panels are entry presets, not recommendations to order tests.</p>
             <dt>Receipt date/time as reported</dt><dd style="white-space:pre-wrap;">{{ header_form.cleaned_data.received_time_text|default:"Not provided" }}</dd>
             <dt>Report notes</dt><dd>{{ header_form.cleaned_data.notes|default:"—"|linebreaksbr }}</dd>
         </dl>
-        <p>Structure preview only. No derived values will be stored. Not a clinical interpretation.</p>
+        <p>Structure preview. Saving keeps the reported text and a server-derived result or uncertainty status. Not a clinical interpretation.</p>
         <div class="report-table-wrap" role="region" aria-label="Review results" tabindex="0">
         <table>
             <thead><tr><th scope="col">Test</th><th scope="col">Test date</th><th scope="col">Result</th>
@@ -76,10 +76,12 @@ Panels are entry presets, not recommendations to order tests.</p>
                 <label><input type="checkbox" name="confirm_similar" value="yes" required>
                     I verified that this is a separate report and want to save it.</label>
             </fieldset>
+        {% else %}
+            <input type="hidden" name="review_proof" value="{{ review_proof }}">
         {% endif %}
         <p class="report-actions">
             <button type="submit" name="action" value="edit" formnovalidate>Back to editing</button>
-            <button type="submit" name="action" value="save">{% if original %}Replace report permanently{% else %}Confirm and save report{% endif %}</button>
+            <button type="submit" name="action" value="confirm">{% if original %}Replace report permanently{% else %}Confirm and save report{% endif %}</button>
         </p>
     {% elif not submission_conflict %}
         {# First submit control makes implicit Enter submission review, never add/save. #}

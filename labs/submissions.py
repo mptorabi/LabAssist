@@ -9,6 +9,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
 from django.utils.crypto import constant_time_compare, salted_hmac
 
+from .structured_parser import derive
 from .models import LabReport, LabResult, SubmissionReceipt
 
 
@@ -17,7 +18,7 @@ class SubmissionConflict(Exception):
 
 
 def _signer(user, patient, kind):
-    return signing.TimestampSigner(salt=f"labs.entry.v1:{kind}:{user.pk}:{patient.pk}")
+    return signing.TimestampSigner(salt=f"labs.entry.v2:{kind}:{user.pk}:{patient.pk}")
 
 
 def issue_token(user, patient, kind):
@@ -95,7 +96,7 @@ def review_challenge(user, patient, token, header, rows, *, replacing=None):
     if user.has_perm("labs.view_labreport"):
         matches = list(_matches(patient, header, rows, replacing))
         if not matches and replacing is None:
-            return '', ''
+            return '', structure_proof(token, rows, header, matches)
         warning = 'A similar report exists for this patient. Verify the source before saving another report.'
         if replacing is not None:
             warning = ('Another similar report exists. Check that only the selected source should be replaced.'
@@ -104,20 +105,31 @@ def review_challenge(user, patient, token, header, rows, *, replacing=None):
         # No existence oracle for someone who can enter but cannot read reports.
         matches = None
         warning = "You cannot view previous reports. Verify this is a separate report with an authorized reviewer."
-    values = [dict(row, lab_test=row["lab_test"].pk) for row in rows]
+    return warning, structure_proof(token, rows, header, matches)
+
+
+def structure_proof(token, rows, header=None, matches=None):
+    values = []
+    for row in rows:
+        test_id = row['lab_test'].pk
+        fields = derive(row['value'], row.get('result_kind', ''), test_id).storage_fields()
+        values.append(dict(row, lab_test=test_id, structure=fields))
     payload = json.dumps([token, header, values, matches], cls=DjangoJSONEncoder, sort_keys=True)
-    proof = salted_hmac("labs.review.v1", payload, algorithm="sha256").hexdigest()
-    return warning, proof
+    return salted_hmac('labs.review.v2', payload, algorithm='sha256').hexdigest()
 
 
 class ReviewRequired(Exception):
     """Abort the transaction without consuming the token."""
 
 
-def require_confirmation(data, proof, *, replacing=False):
-    if proof:
+def require_confirmation(data, proof, *, replacing=False, warning=False):
+    if replacing or warning:
         key = 'confirm_replace' if replacing else 'confirm_similar'
-        confirmed = data.getlist(key) == ['yes']
-        proofs = data.getlist("review_proof")
-        if not confirmed or len(proofs) != 1 or not constant_time_compare(proofs[0], proof):
+        if data.getlist(key) != ['yes']:
+            raise ReviewRequired
+    # Only legacy direct submissions without a review or warning may omit proof.
+    if (replacing or warning or data.get('action') == 'confirm' or 'review_proof' in data
+            or 'confirm_similar' in data):
+        proofs = data.getlist('review_proof')
+        if len(proofs) != 1 or not constant_time_compare(proofs[0], proof):
             raise ReviewRequired

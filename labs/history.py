@@ -4,6 +4,11 @@ from collections import defaultdict
 from decimal import Decimal, InvalidOperation, localcontext
 from typing import NamedTuple
 
+from django.core.exceptions import ValidationError
+
+from .structured_schema_v1 import FIELDS
+from .structured_storage import validate_structure
+
 NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)\Z")
 
 
@@ -46,6 +51,17 @@ def _group_key(result, position):
                      result.result_kind, specimen, laboratory, None if complete else position)
 
 
+def _structure_allows_plot(result, value):
+    # Legacy projections can omit the entire group. Partial attempts fail closed.
+    if all(getattr(result, field, None) is None for field in FIELDS):
+        return True
+    try:
+        validate_structure(result)
+        return result.structured_kind == 'exact' and Decimal(result.number_text) == value
+    except (AttributeError, InvalidOperation, TypeError, ValidationError):
+        return False
+
+
 def _plot_value(result, key):
     """Return an eligible decimal or one deterministic exclusion reason."""
     if result.report is not None and result.report.patient_id != result.patient_id:
@@ -63,6 +79,8 @@ def _plot_value(result, key):
         return None, 'Not plotted: not a supported plain decimal (or outside plotting bounds).'
     if key.isolated_row is not None:
         return None, 'Not plotted: specimen or laboratory not recorded.'
+    if not _structure_allows_plot(result, value):
+        return None, 'Not plotted: no matching exact structured value.'
     return value, ''
 
 

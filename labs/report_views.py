@@ -70,7 +70,7 @@ def lab_report_create(request, patient_pk, report_pk=None):
             kind, retiring = source_state(original, patient)
         except SubmissionConflict as exc:
             return HttpResponse(str(exc), status=409, content_type='text/plain')
-        saving = request.method == 'POST' and request.POST.get('action') == 'save'
+        saving = request.method == 'POST' and request.POST.get('action') in ('save', 'confirm')
         replacement_form = ReplacementForm(request.POST if saving else None)
     panels = LabPanel.objects.filter(is_active=True).order_by("name", "code")
     source = request.POST if request.method == "POST" else request.GET
@@ -161,7 +161,7 @@ def lab_report_create(request, patient_pk, report_pk=None):
                 prefix="results", initial=raw_rows,
                 form_kwargs={"allowed_tests": allowed_tests},
             )
-        elif not error and action in ("review", "save", "edit"):
+        elif not error and action in ("review", "save", "confirm", "edit"):
             header_valid = header_form.is_valid()
             rows_valid = result_formset.is_valid()
             if header_valid and rows_valid:
@@ -184,7 +184,7 @@ def lab_report_create(request, patient_pk, report_pk=None):
                     })
                 if not rows_valid:
                     review_rows.clear()
-                elif action == 'save':
+                elif action in ('save', 'confirm'):
                     target, field = header_form, 'report_date'
                     try:
                         with submit_once(token, request.user, patient, kind):
@@ -195,7 +195,8 @@ def lab_report_create(request, patient_pk, report_pk=None):
                             if original and (not replacement_form.is_valid() or
                                              len(request.POST.getlist('reason')) != 1):
                                 raise ReviewRequired
-                            require_confirmation(request.POST, proof, replacing=original is not None)
+                            require_confirmation(request.POST, proof, replacing=original is not None,
+                                                 warning=bool(warning))
                             report = header_form.save(commit=False)
                             create_record(report, request.user)
                             for target, row in zip(completed, review_rows):
@@ -208,6 +209,7 @@ def lab_report_create(request, patient_pk, report_pk=None):
                                               reason=replacement_form.cleaned_data['reason'])
                     except ReviewRequired:
                         reviewing = True
+                        error = 'Review the current report and confirm again. Nothing was saved.'
                         if original:
                             error = 'Review the proposed replacement, enter one reason and confirm again.'
                     except OperationalError:
