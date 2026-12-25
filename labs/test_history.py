@@ -33,6 +33,22 @@ class HistoryTests(SimpleTestCase):
             vars(current).update({**exact, **changes})
             self.assertFalse(build_history([legacy, current])['history_charts'])
 
+    def test_partial_projection_is_not_legacy(self):
+        partial = self.row(pk=2)
+        partial.parse_status = None
+        history = build_history([self.row(), partial])
+        self.assertEqual(history['history_charts'], [])
+        self.assertEqual(history['history_rows'][1]['stored_format'], 'Inconsistent structure')
+
+    def test_category_labels_are_public(self):
+        from .structured_schema_v1 import FIELDS
+        for kind, label in [('qualitative', 'Qualitative category'), ('unavailable', 'Unavailable result')]:
+            row = self.row()
+            vars(row).update(dict.fromkeys(FIELDS))
+            vars(row).update(result_kind='qualitative', parser_version=1, rule_set_key='example:1',
+                             parse_status='parsed', structured_kind=kind, result_code='private_code')
+            self.assertEqual(build_history([row])['history_rows'][0]['stored_format'], label)
+
     def test_plain_decimals(self):
         for text in ['0', '-2', '+3', '.25', '12.', ' 12.50 ']:
             self.assertEqual(numeric_value(text), Decimal(text.strip()))
@@ -173,7 +189,7 @@ class HistoryViewTests(TestCase):
         text = response.content.decode()
         self.assertIn('aria-labelledby="lab-history-title"', text)
         self.assertIn('id="lab-history-title"', text)
-        self.assertEqual(text.count('scope="col"'), 6)
+        self.assertEqual(text.count('scope="col"'), 8)
         self.assertIn('First line<br>Second line', text)
         self.assertNotIn('<script>', text)
         self.assertIn('Results are shown as recorded, newest first.', text)

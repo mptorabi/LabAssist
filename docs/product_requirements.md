@@ -95,6 +95,8 @@ may be reinterpreted during an upgrade. Phase 7A.1 changes documentation only.
 
 [Phase 7A.5](phase-7a/7a5-requirements.md) persists a fresh server derivation alongside the original text during audited entry and source correction. Reject stale confirmations, retain retired structures and roll back the entire submission on failure. Do not reinterpret existing records during metadata edits.
 
+[Phase 7A.6](phase-7a/7a6-requirements.md) separates stored format from recorded classification and plot eligibility. History and Comparison must agree for identical inputs. Preserve legacy plotting rules, reject partial structures and export recorded text and classification without derived payloads or parser metadata.
+
 ## Explanations and clinical boundaries
 
 Recording support and interpretation support are separate capabilities.

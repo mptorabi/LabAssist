@@ -9,6 +9,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from core.access import REPORT_READ
+from .structured_schema_v1 import FIELDS
 from .models import LabReport, LabResult
 from .pdf_export import UnsupportedPDFText, render_report_pdf
 
@@ -35,7 +36,7 @@ def lab_report_pdf(request, patient_pk, report_pk):
             )
         results = list(report.results.active().filter(patient_id=patient_pk).select_related(
             "lab_test"
-        ).order_by("test_date", "pk"))
+        ).defer(*FIELDS).order_by("test_date", "pk"))
         earliest = {}
         for result in results:
             earliest.setdefault(result.lab_test_id, result.test_date)
@@ -44,7 +45,7 @@ def lab_report_pdf(request, patient_pk, report_pk):
             criteria |= Q(lab_test_id=test_id, test_date__lt=date)
         previous = LabResult.objects.active().filter(
             criteria, patient_id=patient_pk,
-        ).exclude(report_id=report.pk).select_related("lab_test").order_by(
+        ).exclude(report_id=report.pk).select_related("lab_test").defer(*FIELDS).order_by(
             "-test_date", "-created_at", "-pk"
         )
         history_total = previous.count()

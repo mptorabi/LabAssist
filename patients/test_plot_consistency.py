@@ -70,6 +70,63 @@ class PlotConsistencyTests(TestCase):
         self.assertEqual(*decisions)
         return decisions[0]
 
+    def test_mixed_storage_decisions_and_original_text(self):
+        base = dict(parser_version=1, rule_set_key='base:1', parse_status='parsed')
+        legacy = self.row(1)
+        exact = self.row(2, value='  02.500  ', structured_kind='exact', number_text='2.5', **base)
+        bound = self.row(3, value='<5.00', structured_kind='bound', comparison_operator='lt',
+                         number_text='5', **base)
+        profile = {**base, 'rule_set_key': 'hidden_profile:2'}
+        interval = self.row(4, value='3-5', structured_kind='range', lower_text='3', upper_text='5', **profile)
+        rank = self.row(5, value='2', result_kind='qualitative', structured_kind='ordinal',
+                        result_code='private_rank', **profile)
+        self.assert_review([[legacy, exact]], [bound, interval, rank])
+        for response in self.pages():
+            for label in ('No stored structure', 'Exact number', 'Threshold', 'Interval', 'Ordinal category'):
+                self.assertContains(response, f'<td>{label}</td>', count=1)
+            self.assertContains(response, '>  02.500  </a>')
+            self.assertContains(response, '&lt;5.00')
+            self.assertContains(response, '<td>Qualitative</td>')
+            for secret in ('hidden_profile', 'base:1', 'private_rank'):
+                self.assertNotContains(response, secret)
+
+    def test_refused_formats_never_become_points(self):
+        cases = [('ambiguous', 'context_required', 'Ambiguous format'),
+                 ('unsupported', 'syntax', 'Unsupported format'),
+                 ('conflict', 'classification_mismatch', 'Classification or rule conflict')]
+        rows = [self.row(day, parser_version=1, rule_set_key='base:1', parse_status=status,
+                         parse_reason=reason) for day, (status, reason, _) in enumerate(cases, 1)]
+        self.assert_review([], rows)
+        for response in self.pages():
+            for _, reason, label in cases:
+                self.assertContains(response, f'<td>{label}</td>')
+                self.assertNotContains(response, reason)
+
+    def test_inconsistent_exact_payload_is_not_promoted(self):
+        base = dict(parser_version=1, rule_set_key='base:1', parse_status='parsed', structured_kind='exact')
+        wrong = self.row(1, number_text='9', **base)
+        noncanonical = self.row(2, number_text='2.0', **base)
+        self.assert_review([], [wrong, noncanonical])
+        for response in self.pages():
+            self.assertContains(response, '<td>Inconsistent structure</td>', count=2)
+
+    def test_stored_exact_cannot_override_raw_grammar_or_bounds(self):
+        base = dict(parser_version=1, rule_set_key='base:1', parse_status='parsed', structured_kind='exact')
+        localized = self.row(value='۱۲', number_text='12', **base)
+        large = self.row(value='1000000000001', number_text='1000000000001', **base)
+        reasons = self.assert_review([], [localized, large])
+        self.assertTrue(all('plain decimal' in reason for reason in reasons.values()))
+
+    def test_hidden_context_and_escaped_free_text(self):
+        self.user.user_permissions.remove(Permission.objects.get(codename='view_labreport'))
+        self.row(result_kind='text', value='<em>Recorded</em>', parser_version=1,
+                 rule_set_key='base:1', parse_status='parsed', structured_kind='text')
+        for response in self.pages():
+            self.assertContains(response, '<td>Free text</td>')
+            self.assertContains(response, '&lt;em&gt;Recorded&lt;/em&gt;')
+            self.assertNotContains(response, 'Synthetic Lab')
+            self.assertNotContains(response, 'Sample A')
+
     def test_same_unit_different_specimens_never_mix(self):
         other = LabReport.objects.create(
             patient=self.patient, specimen='Sample B', laboratory_name='Synthetic Lab',
