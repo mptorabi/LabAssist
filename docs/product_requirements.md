@@ -89,7 +89,9 @@ may be reinterpreted during an upgrade. Phase 7A.1 changes documentation only.
 
 [Phase 7A.2](phase-7a/7a2-requirements.md) adds optional storage only. Existing and newly transcribed results must retain NULL derived fields.
 
-[Phase 7A.3](phase-7a/7a3-requirements.md) supplies an offline V1 parser. It must preserve the transcription, distinguish bounds from exact numbers and report uncertainty without guessing. Only trusted, test-specific profiles may introduce extra shapes or codes. The parser is not invoked by application workflows. No backfill, new entry controls or clinical interpretation is enabled.
+[Phase 7A.3](phase-7a/7a3-requirements.md) supplies an offline V1 parser. It must preserve the transcription, distinguish bounds from exact numbers and report uncertainty without guessing. Only trusted, test-specific profiles may introduce extra shapes or codes.
+
+[Phase 7A.4](phase-7a/7a4-requirements.md) uses the offline base rules for optional single-result previews and grouped review. Show reported text separately. Never store previews, treat them as review authorization, infer clinical meaning or backfill existing records.
 
 ## Explanations and clinical boundaries
 

@@ -44,9 +44,25 @@
 <form method="post">
     {% csrf_token %}
     <input type="hidden" name="submission_token" value="{{ submission_token }}">
-    {{ form.as_p }}
-
-    {% if not submission_conflict %}<button type="submit">Save Lab Result</button>{% endif %}
+    {% if preview %}
+        <h2>Structure preview</h2>
+        <p>Nothing has been saved. No derived values will be stored. Not a clinical interpretation.</p>
+        <p>{{ form.cleaned_data.lab_test }} · {{ form.cleaned_data.test_date|date:"Y-m-d" }}</p>
+        <p>Reported value: <bdi style="white-space:pre-wrap">{{ form.cleaned_data.value }}</bdi>
+        ({{ form.cleaned_data.result_kind|default:"Not classified" }})</p>
+        {% include 'labs/_structure_preview.html' with preview=preview only %}
+        {% for field in form %}{{ field.as_hidden }}{% endfor %}
+        <dl>
+            <dt>Unit</dt><dd class="reported-text">{{ form.cleaned_data.unit|default:"—" }}</dd>
+            <dt>Reference range</dt><dd class="reported-text">{{ form.cleaned_data.reference_range|default:"—" }}</dd>
+            <dt>Notes</dt><dd class="reported-text">{{ form.cleaned_data.notes|default:"—" }}</dd>
+        </dl>
+        <button type="submit" name="action" value="edit">Back to edit</button>
+    {% else %}
+        {{ form.as_p }}
+        {% if not submission_conflict %}<button type="submit" name="action" value="preview">Preview structure</button>{% endif %}
+    {% endif %}
+    {% if not submission_conflict %}<button type="submit" name="action" value="save">Save Lab Result</button>{% endif %}
 </form>
 
 <p>
@@ -55,8 +71,10 @@
     </a>
 </p>
 
+{% if not preview %}
 {{ test_search_data|json_script:"lab-test-search-data" }}
 
 <script src="{% static 'labs/js/catalog_search.js' %}" defer></script>
 <script src="{% static 'labs/js/lab_test_search.js' %}" defer></script>
+{% endif %}
 {% endblock %}

@@ -41,13 +41,14 @@ Panels are entry presets, not recommendations to order tests.</p>
             <dt>Receipt date/time as reported</dt><dd style="white-space:pre-wrap;">{{ header_form.cleaned_data.received_time_text|default:"Not provided" }}</dd>
             <dt>Report notes</dt><dd>{{ header_form.cleaned_data.notes|default:"—"|linebreaksbr }}</dd>
         </dl>
+        <p>Structure preview only. No derived values will be stored. Not a clinical interpretation.</p>
         <div class="report-table-wrap" role="region" aria-label="Review results" tabindex="0">
         <table>
             <thead><tr><th scope="col">Test</th><th scope="col">Test date</th><th scope="col">Result</th>
                 <th scope="col">Unit</th><th scope="col">Reference range</th><th scope="col">Notes</th></tr></thead>
             <tbody>{% for row in review_rows %}<tr>
                 <th scope="row">{{ row.lab_test }}</th><td>{{ row.test_date|date:"Y-m-d" }}</td>
-                <td class="reported-text">{{ row.value }} ({{ row.result_kind|default:"Not classified" }})</td><td class="reported-text">{{ row.unit|default:"—" }}</td>
+                <td class="reported-text"><bdi>{{ row.value }}</bdi> ({{ row.result_kind|default:"Not classified" }}){% include 'labs/_structure_preview.html' with preview=row.preview only %}</td><td class="reported-text">{{ row.unit|default:"—" }}</td>
                 <td class="reported-text">{{ row.reference_range|default:"—" }}</td>
                 <td class="reported-text">{{ row.notes|default:"—" }}</td>
             </tr>{% endfor %}</tbody>

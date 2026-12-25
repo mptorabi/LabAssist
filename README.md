@@ -86,7 +86,8 @@ permanent product requirement.
 - [Report integrity and recovery guidance](docs/phase-6c/6c7-data-contract.md)
 - [Phase 7A.1 structured result architecture](docs/phase-7a/7a1-requirements.md) (design only; no parser or schema change)
 - [Phase 7A.2 structured result storage](docs/phase-7a/7a2-requirements.md) (migration 0014; no parsing or backfill)
-- [Phase 7A.3 structured result parser](docs/phase-7a/7a3-requirements.md) (offline V1 API and synthetic tests; not wired into entry or reporting)
+- [Phase 7A.3 structured result parser](docs/phase-7a/7a3-requirements.md) (offline V1 API and synthetic tests)
+- [Phase 7A.4 entry previews](docs/phase-7a/7a4-requirements.md) ([validation](docs/phase-7a/7a4-validation.md)). Use **Preview structure** on a single result or **Review results** on a report. Check the original transcription before saving. Previews are neither stored nor clinical interpretations.
 - [Catalogue user guide](docs/catalog/USER-CATALOG.md)
 - [Phase 1 change and validation report](docs/phase-1-validation.md)
 
