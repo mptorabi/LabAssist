@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from patients.models import Patient
 
+from .entry_preview import entry_preview
 from .forms import LabResultForm
 from .entry_catalog import entry_catalog
 from .models import LabResult
@@ -21,10 +22,17 @@ def lab_result_create(request, patient_pk):
 
     token = form_token(request, patient, "result")
     conflict = ""
+    preview = None
     if request.method == "POST":
         form = LabResultForm(request.POST, instance=LabResult(patient=patient))
 
-        if form.is_valid():
+        actions = request.POST.getlist('action') or ['save']  # Legacy direct submissions.
+        valid = form.is_valid()
+        if actions == ['preview'] and valid:
+            preview = entry_preview(form.cleaned_data)
+        elif len(actions) != 1 or actions[0] not in ('preview', 'edit', 'save'):
+            form.add_error(None, 'Choose one available action. Nothing was saved.')
+        elif actions == ['save'] and valid:
             try:
                 with submit_once(token, request.user, patient, "result"):
                     create_record(form.save(commit=False), request.user)
@@ -46,6 +54,7 @@ def lab_result_create(request, patient_pk):
         "labs/lab_result_form.html",
         {
             "patient": patient,
+            "preview": preview,
             "form": form,
             "submission_token": token,
             "submission_conflict": conflict,

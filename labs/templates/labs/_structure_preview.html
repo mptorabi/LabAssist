@@ -1,0 +1,7 @@
+<div class="structure-preview">
+    {% if preview.warning %}
+        <strong>{{ preview.warning }}</strong> Check against the source report. No structure assumed.
+    {% else %}
+        {{ preview.label }}{% if preview.display %}: <bdi dir="ltr">{{ preview.display }}</bdi>{% endif %}
+    {% endif %}
+</div>

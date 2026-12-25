@@ -20,6 +20,7 @@ from django.views.decorators.http import require_http_methods, require_GET
 from patients.models import Patient
 
 from .entry_catalog import entry_catalog
+from .entry_preview import entry_preview
 from .models import LabPanel, LabReport, LabResult, LabTest
 from .report_forms import LabReportEntryForm, LabReportResultFormSet, LabReportResultRowForm
 
@@ -106,7 +107,8 @@ def lab_report_create(request, patient_pk, report_pk=None):
     warning = proof = conflict_message = ""
 
     if request.method == "POST":
-        action = request.POST.get("action")
+        actions = request.POST.getlist('action')
+        action = actions[0] if len(actions) == 1 else None
         raw_rows = _submitted_rows(request.POST, result_formset)
         if raw_rows is None:
             error = "Invalid or missing row count. A report supports up to 100 rows."
@@ -230,6 +232,9 @@ def lab_report_create(request, patient_pk, report_pk=None):
         elif not error:
             error = "Choose an available action. Nothing was saved."
 
+    if reviewing:
+        # Display copies only, after proof and writer handling.
+        review_rows = [dict(row, preview=entry_preview(row)) for row in review_rows]
     catalog = entry_catalog()
     tests_by_id = {test["id"]: test for test in catalog}
     for row_form in result_formset:
