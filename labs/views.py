@@ -11,7 +11,8 @@ from .entry_preview import entry_preview
 from .forms import LabResultForm
 from .entry_catalog import entry_catalog
 from .models import LabResult
-from .submissions import SubmissionConflict, form_token, submit_once
+from .submissions import (ReviewRequired, SubmissionConflict, form_token,
+                          require_confirmation, structure_proof, submit_once)
 
 
 @never_cache
@@ -22,6 +23,7 @@ def lab_result_create(request, patient_pk):
 
     token = form_token(request, patient, "result")
     conflict = ""
+    proof = ''
     preview = None
     if request.method == "POST":
         form = LabResultForm(request.POST, instance=LabResult(patient=patient))
@@ -29,13 +31,19 @@ def lab_result_create(request, patient_pk):
         actions = request.POST.getlist('action') or ['save']  # Legacy direct submissions.
         valid = form.is_valid()
         if actions == ['preview'] and valid:
+            proof = structure_proof(token, [form.cleaned_data])
             preview = entry_preview(form.cleaned_data)
-        elif len(actions) != 1 or actions[0] not in ('preview', 'edit', 'save'):
+        elif len(actions) != 1 or actions[0] not in ('preview', 'edit', 'save', 'confirm'):
             form.add_error(None, 'Choose one available action. Nothing was saved.')
-        elif actions == ['save'] and valid:
+        elif actions[0] in ('save', 'confirm') and valid:
             try:
                 with submit_once(token, request.user, patient, "result"):
+                    proof = structure_proof(token, [form.cleaned_data])
+                    require_confirmation(request.POST, proof)
                     create_record(form.save(commit=False), request.user)
+            except ReviewRequired:
+                preview = entry_preview(form.cleaned_data)
+                form.add_error(None, 'Review changed or expired. Check the result and confirm again.')
             except SubmissionConflict as exc:
                 conflict = str(exc)
             except ValidationError as exc:
@@ -54,6 +62,7 @@ def lab_result_create(request, patient_pk):
         "labs/lab_result_form.html",
         {
             "patient": patient,
+            "review_proof": proof,
             "preview": preview,
             "form": form,
             "submission_token": token,

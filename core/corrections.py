@@ -10,6 +10,7 @@ from django.views.decorators.http import require_http_methods
 from .audit import EDITABLE, StaleRecord, correct_record
 from django.views.decorators.cache import never_cache
 from .access import READ, can_review
+from labs.structured_schema_v1 import FIELDS
 from .models import RecordAudit
 
 
@@ -23,6 +24,18 @@ class CorrectionForm(forms.ModelForm):
                      'specimen', 'collection_time_text', 'received_time_text'):
             if name in self.fields:
                 self.fields[name].strip = False
+
+    def clean(self):
+        data = super().clean()
+        # ModelForm validates its temporary instance before the revision claim.
+        # Do not validate a new classification against the old payload.
+        if self.instance._meta.label_lower == 'labs.labresult' and any(
+            key in data and data[key] != getattr(self.instance, key)
+            for key in ('value', 'result_kind')
+        ):
+            for key in FIELDS:
+                setattr(self.instance, key, None)
+        return data
 
     def clean_full_name(self):
         name = self.cleaned_data['full_name'].strip()

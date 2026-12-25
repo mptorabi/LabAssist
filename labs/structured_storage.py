@@ -19,7 +19,7 @@ def unprocessed(record):
 
 def require_unprocessed(record):
     if not unprocessed(record):
-        raise ValidationError('Structured result writes are not enabled in this workflow.')
+        raise ValidationError('Structured fields must be derived by the server, not supplied on creation.')
 
 
 def validate_structure(record):

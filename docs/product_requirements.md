@@ -93,6 +93,8 @@ may be reinterpreted during an upgrade. Phase 7A.1 changes documentation only.
 
 [Phase 7A.4](phase-7a/7a4-requirements.md) uses the offline base rules for optional single-result previews and grouped review. Show reported text separately. Never store previews, treat them as review authorization, infer clinical meaning or backfill existing records.
 
+[Phase 7A.5](phase-7a/7a5-requirements.md) persists a fresh server derivation alongside the original text during audited entry and source correction. Reject stale confirmations, retain retired structures and roll back the entire submission on failure. Do not reinterpret existing records during metadata edits.
+
 ## Explanations and clinical boundaries
 
 Recording support and interpretation support are separate capabilities.

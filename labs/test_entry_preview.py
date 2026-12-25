@@ -3,7 +3,6 @@ from django.test import TestCase
 
 from . import test_submissions as submissions
 from .models import LabResult
-from .structured_storage import unprocessed
 
 
 class PreviewTests(TestCase):
@@ -28,7 +27,8 @@ class PreviewTests(TestCase):
         self.assertEqual(self.client.post(url, data).status_code, 409)
         row = LabResult.objects.get()
         self.assertEqual((row.value, row.result_kind), (data['value'], 'numeric'))
-        self.assertTrue(unprocessed(row))
+        self.assertEqual((row.structured_kind, row.comparison_operator, row.number_text),
+                         ('bound', 'le', '12.5'))
 
     def test_uncertainty_and_escaped_text(self):
         url, data = self.single()
@@ -73,4 +73,5 @@ class PreviewTests(TestCase):
         self.assertEqual(self.client.post(self.url, dict(data, action='save')).status_code, 302)
         row = LabResult.objects.get()
         self.assertEqual(row.value, ' <5 ')
-        self.assertTrue(unprocessed(row))
+        self.assertEqual((row.structured_kind, row.comparison_operator, row.number_text),
+                         ('bound', 'lt', '5'))
