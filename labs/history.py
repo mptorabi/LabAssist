@@ -51,18 +51,35 @@ def _group_key(result, position):
                      result.result_kind, specimen, laboratory, None if complete else position)
 
 
-def _structure_allows_plot(result, value):
-    # Legacy projections can omit the entire group. Partial attempts fail closed.
-    if all(getattr(result, field, None) is None for field in FIELDS):
-        return True
+FORMAT_LABELS = {
+    'exact': 'Exact number', 'bound': 'Threshold', 'range': 'Interval',
+    'qualitative': 'Qualitative category', 'ordinal': 'Ordinal category',
+    'unavailable': 'Unavailable result', 'text': 'Free text',
+    'ambiguous': 'Ambiguous format', 'unsupported': 'Unsupported format',
+    'conflict': 'Classification or rule conflict',
+}
+
+
+def _stored_format(result, value):
+    """Return a public label and a veto flag without rerunning the parser."""
+    missing = object()
+    fields = [getattr(result, name, missing) for name in FIELDS]
+    if all(item is missing for item in fields) or all(item is None for item in fields):
+        return 'No stored structure', False
+    invalid = ('Inconsistent structure', True)
+    if any(item is missing for item in fields):
+        return invalid
     try:
         validate_structure(result)
-        return result.structured_kind == 'exact' and Decimal(result.number_text) == value
-    except (AttributeError, InvalidOperation, TypeError, ValidationError):
-        return False
+        kind = result.structured_kind or result.parse_status
+        if kind == 'exact' and value is not None and Decimal(result.number_text) != value:
+            return invalid
+        return FORMAT_LABELS[kind], kind != 'exact'
+    except (InvalidOperation, KeyError, TypeError, ValidationError):
+        return invalid
 
 
-def _plot_value(result, key):
+def _plot_value(result, key, value, veto):
     """Return an eligible decimal or one deterministic exclusion reason."""
     if result.report is not None and result.report.patient_id != result.patient_id:
         return None, 'Not plotted: inconsistent report link.'
@@ -74,12 +91,11 @@ def _plot_value(result, key):
         return None, 'Not plotted: unsupported classification.'
     if not key.unit.strip():
         return None, 'Not plotted: unit not recorded.'
-    value = numeric_value(result.value)
     if value is None:
         return None, 'Not plotted: not a supported plain decimal (or outside plotting bounds).'
     if key.isolated_row is not None:
         return None, 'Not plotted: specimen or laboratory not recorded.'
-    if not _structure_allows_plot(result, value):
+    if veto:
         return None, 'Not plotted: no matching exact structured value.'
     return value, ''
 
@@ -125,8 +141,10 @@ def grouped_history(results, *, show_report_context=False):
         if rows and result.patient_id != rows[0]['result'].patient_id:
             raise ValueError('Comparison must contain one patient.')
         key = _group_key(result, position)
-        value, reason = _plot_value(result, key)
-        row = {'result': result, 'reason': reason}
+        raw = numeric_value(result.value) if key.result_kind == 'numeric' else None
+        label, veto = _stored_format(result, raw)
+        value, reason = _plot_value(result, key, raw, veto)
+        row = {'result': result, 'reason': reason, 'stored_format': label}
         rows.append(row)
         groups[key].append((row, value))
 

@@ -46,6 +46,34 @@ class PDFExportTests(TestCase):
         for expected in ["<0.01", "Recorded <only> & unchanged", "Not recorded", "not independently", "Synthetic Patient"]:
             self.assertIn(expected, text)
 
+    def test_mixed_export_uses_recorded_text(self):
+        base = dict(parser_version=1, rule_set_key='private_profile:1', parse_status='parsed')
+        self.make_result(report=self.report, value='<0007.500', result_kind='numeric',
+                         structured_kind='bound', comparison_operator='lt', number_text='7.5', **base)
+        self.make_result(test_date=date(2025, 1, 1), value='Recorded category', result_kind='qualitative',
+                         structured_kind='ordinal', result_code='private_rank', **base)
+        text = self.extract(self.client.get(self.url))
+        for expected in ('<0.01', '<0007.500', 'Recorded category', 'Qualitative', 'Numeric'):
+            self.assertIn(expected, text)
+        for excluded in ('private_profile', 'private_rank', 'Recorded value: 7.5', 'Ordinal category'):
+            self.assertNotIn(excluded, text)
+
+    def test_pdf_defers_structure_and_renders_without_queries(self):
+        from .pdf_export import render_report_pdf
+        from .structured_schema_v1 import FIELDS
+        self.make_result(test_date=date(2025, 1, 1))
+
+        def inspect(report, results, history, *args, **kwargs):
+            self.assertEqual((len(results), len(history)), (1, 1))
+            for row in results + history:
+                self.assertTrue(set(FIELDS) <= row.get_deferred_fields())
+            with self.assertNumQueries(0):
+                return render_report_pdf(report, results, history, *args, **kwargs)
+
+        with patch('labs.pdf_views.render_report_pdf', side_effect=inspect) as renderer:
+            self.assertEqual(self.client.get(self.url).status_code, 200)
+            renderer.assert_called_once()
+
     def test_anonymous_redirect(self):
         self.client.logout()
         self.assertEqual(self.client.get(self.url).status_code, 302)

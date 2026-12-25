@@ -71,6 +71,8 @@ def render_report_pdf(report, results, history, history_total, generated_at, *, 
     field("Export generated at (UTC)", generated_at.isoformat())
     text("This export reflects current stored revisions, not a signed original laboratory report.")
     pdf.ln(4)
+    text("Recorded values and classifications are shown without derived formats. "
+         "Inclusion in this report does not imply chart eligibility.")
     patient = report.patient
     text("Patient", 13)
     field("Patient ID / revision", f"{patient.pk} / {patient.revision}")
