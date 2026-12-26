@@ -11,6 +11,7 @@ from core.audit import StaleRecord, correct_record
 from core.models import RecordAudit
 from . import test_report_workflow as workflow
 from .models import LabReport, LabResult, SubmissionReceipt
+from .result_structure_inventory import summarize_result_structure
 from .voiding import void_result
 
 
@@ -138,6 +139,22 @@ class ReplacementTests(TestCase):
         self.assertEqual(event.after['replaced_by_id'], new.pk)
         self.assertEqual(event.revision, 1)
         self.assertEqual(SubmissionReceipt.objects.count(), 1)
+
+    def test_replacement_keeps_legacy_composite_as_one_retired_observation(self):
+        raw = '  A:1; A:2  '
+        self.row.value = raw
+        self.row.save(update_fields=['value'])
+        before = summarize_result_structure()
+        self.assertEqual(before['active']['unprocessed'], 1)
+        successor = self.replace_once()
+        self.row.refresh_from_db()
+        after = summarize_result_structure()
+        self.assertEqual((self.row.value, self.row.report_id), (raw, self.original.pk))
+        self.assertEqual((after['voided']['total'], after['voided']['unprocessed']), (1, 1))
+        self.assertEqual((after['active']['total'], after['active']['unprocessed']), (1, 0))
+        self.assertEqual(successor.results.get().value, ' 12.50 ')
+        event = RecordAudit.objects.get(action='void', record_id=self.row.pk)
+        self.assertEqual((event.before['value'], event.after['value']), (raw, raw))
 
     def test_successor_uses_own_structure_and_preserves_retired_bound(self):
         correct_record(LabResult, self.row.pk, 0, {'value': '<5', 'result_kind': 'numeric'},

@@ -1,102 +1,137 @@
-  # LabAssist
+# LabAssist — Phase 7A.7
 
-  LabAssist is a local Django/SQLite application for recording laboratory results
-  and reviewing patient history on Windows. The interface and documentation are
-  in English. Normal application use is offline; initial dependency installation
-  requires Internet access or a prepared offline package source.
+**Legacy compatibility & multi-component design**
 
-  **Recorded data is not independently verified. LabAssist does not diagnose,
-  recommend treatment, or replace the original laboratory report or clinical judgment.**
-  Panel presets are data-entry shortcuts, not clinical recommendations.
+LabAssist is an offline-first Windows application for recording laboratory results and reviewing patient history. It uses Django and SQLite. The interface and documentation are in English.
 
-  ## Current capabilities
+**Current implementation:** authorized local operators can inspect stored result structures without changing historical records. **Design only:** storing components separately and reprocessing historical values. Phase 7A.7 adds no database migration or dependency.
 
-  - Patient records and permission-controlled views.
-  - Individual results and grouped laboratory reports with multi-result entry,
-    review before saving, panel selection, and per-row dates.
-  - Searchable bundled catalogue definitions, aliases, units and panel presets.
-  - Recorded values, units and reference ranges preserved without automatic inference.
-  - Patient history and comparison of up to four tests, using the same conservative
-    [chart eligibility rules](docs/phase-6c/6c1-data-contract.md). A missing chart
-    does not mean missing data: check the table for the recorded value and reason.
-  - Date checks, submission replay protection and review of similar reports.
-  - Attributed corrections, audited result voiding and whole-report replacement.
-  - Offline report PDFs with eligible earlier history. Voided values are excluded;
-    previously exported files are not updated automatically.
-  - Separate [audit access requirements](docs/phase-6c/6c6-data-contract.md).
+[Upgrade from 7A.6](#upgrade-from-7a6) · [New installation](#new-installation) · [Run the inventory](#run-the-inventory) · [Validation](#validation) · [Phase documents](#phase-documents)
 
-  Automated evidence-based interpretation, OCR and complete structured microbiology
-  results are **not implemented**.
-  Catalogue coverage is partial, not a claim of clinical completeness.
+> LabAssist does not independently verify recorded data, diagnose conditions or recommend treatment. It does not replace the original report or clinical judgment. Panel presets are entry shortcuts, not clinical recommendations.
 
-  ## Start here
+## Upgrade from 7A.6
 
-  See [local setup and security](docs/local-setup.md) for the full Windows/PyCharm
-  instructions, including existing installations. From the repository root in
-  PowerShell, for a **new installation only**:
+Stop the local server, [back up your database](docs/backup-restore.md) and follow the [safe update instructions](docs/local-setup.md). Keep the existing local key and database. After updating the code, run these commands from the repository root in PowerShell:
 
-  ```powershell
-  py -3 -m venv .venv
-  .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-  .\.venv\Scripts\python.exe -m config.local_setup
-  .\.venv\Scripts\python.exe manage.py migrate
-  .\.venv\Scripts\python.exe manage.py createsuperuser
-  .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000 --insecure
-  ```
+```powershell
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py migrate --check
+.\.venv\Scripts\python.exe manage.py help summarize_result_structure
+```
 
-  Open <http://127.0.0.1:8000/>. This is a **loopback-only local launcher**, not a
-  production web server. `--insecure` serves bundled CSS/JavaScript while `DEBUG`
-  remains false; it does not enable HTTPS. Never bind this profile to `0.0.0.0` or
-  publish it to a network. See the setup guide for limitations.
+An up-to-date 7A.6 database already has the required structured storage. If migrations are pending, review the existing installation guide before proceeding. Do not generate a migration, reinstall the catalogue or convert historical records for this phase. The inventory is optional, not a startup task.
 
-  Phase 6C.1 was validated with Python 3.11.16. Django's supported Python
-  versions still apply; `requirements.txt` currently permits Django 5.2.x rather
-  than locking an exact dependency environment.
+## Run the inventory
 
-  A new database is empty. Installing bundled catalogue data is a separate,
-  explicit database operation, **not part of these startup or update steps**.
-  Read the [catalogue guide](docs/catalog/USER-CATALOG.md), review command help,
-  and use a disposable database before considering an installation on real data.
+Use a configured machine with authorized local database access. Both commands scan all results and write aggregate JSON to the console. For large datasets use a protected offline copy. Do not publish real counts, even without patient names.
 
-  ## Development checks
+```powershell
+# State totals for active and voided results
+.\.venv\Scripts\python.exe manage.py summarize_result_structure
 
-  Initialize a private local key first. For the full suite, install the test
-  dependencies from a trusted source if not already present. Then run:
+# Same totals plus stored V1 reason codes for each group
+.\.venv\Scripts\python.exe manage.py summarize_result_structure --by-reason
+```
 
-  ```powershell
-  .\.venv\Scripts\python.exe -m pip install -r requirements-test.txt
-  .\.venv\Scripts\python.exe manage.py check
-  .\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
-  .\.venv\Scripts\python.exe manage.py migrate --check
-  .\.venv\Scripts\python.exe manage.py test labs.test_consolidation -v 2
-  .\.venv\Scripts\python.exe manage.py test
-  ```
+The inventory reads stored structure fields, classification and void status in batches. It does not parse original result text, save records, increment revisions or create audit entries. A failed scan is not a partial report.
 
-  Django tests use a separate test database. Use synthetic fixtures only. Do not
-  supply patient databases to test tools. See the [6C.1 validation report](docs/phase-6c/6c1-validation.md)
-  for the tested environment and results rather than treating a test count as a
-  permanent product requirement.
+### Read the output
 
-  ## Documentation
+`active` and `voided` are independent groups. Each observation contributes to exactly one of these states within its group:
 
-  - [Local setup, secrets and safe updates](docs/local-setup.md)
-  - [Backup and restore](docs/backup-restore.md)
-  - [Product requirements and phase 1 status](docs/product_requirements.md)
-  - [Phase 6C overview and consolidation requirements](docs/phase-6c/6c7-requirements.md)
-  - [Report integrity and recovery guidance](docs/phase-6c/6c7-data-contract.md)
-  - [Phase 7A.1 structured result architecture](docs/phase-7a/7a1-requirements.md) (design only; no parser or schema change)
-  - [Phase 7A.2 structured result storage](docs/phase-7a/7a2-requirements.md) (migration 0014; no parsing or backfill)
-  - [Phase 7A.3 structured result parser](docs/phase-7a/7a3-requirements.md) (offline V1 API and synthetic tests)
-  - [Phase 7A.4 entry previews](docs/phase-7a/7a4-requirements.md) ([validation](docs/phase-7a/7a4-validation.md)). Use **Preview structure** on a single result or **Review results** on a report. Check the original transcription before saving. Previews are neither stored nor clinical interpretations.
-  - [Phase 7A.5 structured persistence](docs/phase-7a/7a5-requirements.md) ([validation](docs/phase-7a/7a5-validation.md)). Saving derives a separate structure or uncertainty status from the original entry. Reopen any pre-upgrade forms. Existing results are not bulk converted.
-  - [Phase 7A.6 mixed result review](docs/phase-7a/7a6-requirements.md) ([validation](docs/phase-7a/7a6-validation.md)). History and Comparison separate recorded values, classifications, stored formats and chart decisions. PDF exports omit derived formats.
-  - [Catalogue user guide](docs/catalog/USER-CATALOG.md)
-  - [Phase 1 change and validation report](docs/phase-1-validation.md)
+| State | Meaning |
+| --- | --- |
+| `unprocessed` | No structure is stored. This does not establish the age of the result. |
+| `parsed` | A valid interpretation is stored. It need not be numeric or eligible for plotting. |
+| `ambiguous` | The stored interpretation requires context or has multiple matches. |
+| `unsupported` | The stored reason indicates a limit of the supported format. |
+| `conflict` | The stored interpretation conflicts with the classification or profile. |
+| `invalid` | The stored fields fail V1 validation. This is not a judgment about the original result. |
 
-  ## Sensitive data
+For **each** group, check:
 
-  Never commit patient records, screenshots containing identifiers, databases,
-  exports, backups or secrets. `.gitignore` is only a guardrail: it does not encrypt
-  files or remove files already tracked by Git. Git/GitHub is a source-code backup,
-  **not** a patient-data backup. Protect the computer, local account, disks and
-  backup storage; SQLite files are not encrypted by this application.
+```text
+total = unprocessed + parsed + ambiguous + unsupported + conflict + invalid
+```
+
+`unclassified` counts missing recorded classifications across states. `declared_composite` counts only valid `unsupported` records explicitly marked `composite`. Neither is an extra observation.
+
+With `--by-reason`, the counts under `reasons.ambiguous`, `reasons.unsupported` and `reasons.conflict` each sum to their corresponding state. `reasons.unsupported.composite` equals `declared_composite`. Compare both commands only on unchanged data.
+
+## Historical and multi-component results
+
+The original transcription, recorded classification and stored interpretation are different facts. For example, a historical result can be `Not classified`, have `No stored structure` and still display its original value. Empty notes display `Not recorded` in a separate column.
+
+History shows **Test date → Result → Unit → Reported reference range → Classification → Stored format → Notes → Plot eligibility**. History and Comparison use the same eligibility rules. A result without structure follows the legacy rules. With structure, only a valid exact number matching the recorded decimal can qualify. Thresholds and intervals are not plotted as points. PDFs omit derived formats.
+
+Text such as `A:1; A:2` stays one observation. Neither duplicate labels nor punctuation trigger splitting. Correction, voiding and report replacement operate on the parent result. Replacement retires the previous observation without turning it into multiple records.
+
+The [component design](docs/phase-7a/7a7-design-decisions.md) describes how a future implementation could preserve ordering, duplicate labels and original values. This phase creates no child records and provides no automatic repair or backfill command.
+
+## New installation
+
+See [local setup and security](docs/local-setup.md) for Windows and PyCharm requirements. Use a Python version supported by Django 5.2.x. Initial dependency installation requires internet access or a prepared offline package source. For a **new installation only**, run in PowerShell:
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m config.local_setup
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py createsuperuser
+.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000 --insecure
+```
+
+Open <http://127.0.0.1:8000/>. This is a loopback-only launcher, not a production server. `--insecure` serves local static files with `DEBUG` off; it does not provide HTTPS. Never bind this profile to `0.0.0.0` or expose it to a network.
+
+A new database is empty. Installing the bundled catalogue is a separate database operation. Review the [catalogue guide](docs/catalog/USER-CATALOG.md) and command help, then try a disposable database first.
+
+## Application capabilities
+
+- Permission-controlled patient records and [separate audit access](docs/phase-6c/6c6-data-contract.md).
+- Individual results and grouped reports with previews, panel presets and per-row dates. Search catalogue definitions, aliases and units.
+- Preserve reported values, units and reference ranges. Compare up to four tests using [chart eligibility rules](docs/phase-6c/6c1-data-contract.md) and the [structured review requirements](docs/phase-7a/7a6-requirements.md).
+- Date checks, submission replay protection, review of similar reports, attributed corrections, audited voiding and whole-report replacement.
+- Offline report PDFs with eligible earlier history. Voided values are excluded. Previous exports are not updated automatically.
+
+Catalogue coverage is partial. OCR, automated clinical interpretation and complete structured microbiology results are not implemented.
+
+## Validation
+
+Initialize a private local key first. Django tests use a separate test database. Use only synthetic fixtures and never supply patient databases to test tools.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-test.txt
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
+.\.venv\Scripts\python.exe manage.py migrate --check
+.\.venv\Scripts\python.exe manage.py test patients.tests.PatientLabHistoryViewTests.test_history_displays_placeholder_for_empty_notes -v 2
+.\.venv\Scripts\python.exe manage.py test labs.test_legacy_review labs.test_report_replacement patients.tests.PatientLabHistoryViewTests labs.test_history -v 2
+.\.venv\Scripts\python.exe manage.py test labs.test_consolidation -v 2
+.\.venv\Scripts\python.exe manage.py test
+```
+
+These commands are instructions, not evidence of a passing run. Record actual outcomes in the [7A.7 validation record](docs/phase-7a/7a7-validation.md). Resolve failures and verify manual acceptance before merging. Do not include real inventory output.
+
+## Phase documents
+
+### Current phase — 7A.7
+
+- [Requirements and scope](docs/phase-7a/7a7-requirements.md)
+- [Inventory data contract](docs/phase-7a/7a7-data-contract.md)
+- [Legacy reprocessing safeguards and component design](docs/phase-7a/7a7-design-decisions.md)
+- [Changelog](docs/phase-7a/7a7-changelog.md)
+- [Operator validation](docs/phase-7a/7a7-validation.md)
+
+### Earlier work and project references
+
+- [Product requirements](docs/product_requirements.md) · [Phase 1 validation](docs/phase-1-validation.md)
+- [6C consolidation](docs/phase-6c/6c7-requirements.md) · [Report integrity and recovery](docs/phase-6c/6c7-data-contract.md) · [6C.1 validation](docs/phase-6c/6c1-validation.md)
+- [7A.1 Architecture](docs/phase-7a/7a1-requirements.md) · [7A.2 Storage](docs/phase-7a/7a2-requirements.md) · [7A.3 Parser](docs/phase-7a/7a3-requirements.md)
+- [7A.4 Entry previews](docs/phase-7a/7a4-requirements.md) · [Validation](docs/phase-7a/7a4-validation.md)
+- [7A.5 Structured persistence](docs/phase-7a/7a5-requirements.md) · [Validation](docs/phase-7a/7a5-validation.md)
+- [7A.6 History, comparison, charts and PDF](docs/phase-7a/7a6-requirements.md) · [Validation](docs/phase-7a/7a6-validation.md)
+
+## Sensitive data
+
+Never commit patient records, screenshots containing identifiers, databases, exports, backups or secrets. `.gitignore` does not encrypt files or remove tracked content. GitHub is a source-code backup, not a patient-data backup. Protect the computer, local account, disks and backup storage. LabAssist does not encrypt SQLite files.

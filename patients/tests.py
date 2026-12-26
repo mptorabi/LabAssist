@@ -784,6 +784,8 @@ class PatientLabHistoryViewTests(TestCase):
                 "</td>"
                 "<td>synthetic-unit</td>"
                 "<td>synthetic-range</td>"
+                "<td>Not classified</td>"
+                "<td>No stored structure</td>"
                 "<td>Not recorded</td>"
                 "<td>"
                 "Not plotted: result not classified."

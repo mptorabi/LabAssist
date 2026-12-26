@@ -97,6 +97,8 @@ may be reinterpreted during an upgrade. Phase 7A.1 changes documentation only.
 
 [Phase 7A.6](phase-7a/7a6-requirements.md) separates stored format from recorded classification and plot eligibility. History and Comparison must agree for identical inputs. Preserve legacy plotting rules, reject partial structures and export recorded text and classification without derived payloads or parser metadata.
 
+[Phase 7A.7](phase-7a/7a7-requirements.md) provides a read-only aggregate inventory for active and voided results. An optional `--by-reason` breakdown must reconcile with stored ambiguous, unsupported and conflict counts without identifying records or parsing source text. Preserve legacy source values and classifications without automatic backfill. Composite text remains one parent observation; component storage is deferred.
+
 ## Explanations and clinical boundaries
 
 Recording support and interpretation support are separate capabilities.
