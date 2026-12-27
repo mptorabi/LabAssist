@@ -99,6 +99,8 @@ may be reinterpreted during an upgrade. Phase 7A.1 changes documentation only.
 
 [Phase 7A.7](phase-7a/7a7-requirements.md) provides a read-only aggregate inventory for active and voided results. An optional `--by-reason` breakdown must reconcile with stored ambiguous, unsupported and conflict counts without identifying records or parsing source text. Preserve legacy source values and classifications without automatic backfill. Composite text remains one parent observation; component storage is deferred.
 
+[Phase 7A.8](phase-7a/7a8-requirements.md) requires cross-workflow regression checks before closing Phase 7A. Verify that preview and save agree, corrections and retirement preserve the audit trail, history and comparison agree on eligible points, and export omits internal interpretation. Rehearse the legacy upgrade on synthetic data and record actual automated and manual outcomes in the [validation record](phase-7a/7a8-validation.md). No production migration or historical reprocessing is introduced.
+
 ## Explanations and clinical boundaries
 
 Recording support and interpretation support are separate capabilities.

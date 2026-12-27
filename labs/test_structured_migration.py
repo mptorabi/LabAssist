@@ -29,9 +29,10 @@ class StructuredMigrationTests(TransactionTestCase):
             Audit = old.get_model('core', 'RecordAudit')
             for index, (raw, kind) in enumerate([
                 ('  <0.0100 ', 'numeric'), ('Negative', 'qualitative'), ('۱۲.۳۰', ''),
+                ('  A:1; A:2  ', 'text'),
             ]):
                 result = Result.objects.create(
-                    patient=patient, lab_test=test, report=report if index == 0 else None,
+                    patient=patient, lab_test=test, report=report if index in (0, 3) else None,
                     value=raw, result_kind=kind, test_date=date(2020, 1, index + 1),
                     notes='Synthetic', revision=index, created_by=user if index == 0 else None,
                     voided_at=timezone.now() if index == 1 else None)
@@ -41,6 +42,7 @@ class StructuredMigrationTests(TransactionTestCase):
                                          reason='', before={}, after={'value': raw, 'result_kind': kind},
                                          revision=0)
             before = list(Result.objects.order_by('pk').values())
+            reports = list(type(report).objects.order_by('pk').values())
             history = list(Audit.objects.order_by('pk').values())
             executor = MigrationExecutor(connection)
             executor.migrate(current)
@@ -50,6 +52,13 @@ class StructuredMigrationTests(TransactionTestCase):
                              [{**row, **dict.fromkeys(FIELDS)} for row in before])
             self.assertEqual(list(new.get_model('core', 'RecordAudit').objects.order_by('pk').values()),
                              history)
+            self.assertEqual(list(new.get_model('labs', 'LabReport').objects.order_by('pk').values()),
+                             reports)
+            # Check the historical schema, not the application's current model.
+            linked = upgraded.objects.filter(report_id=report.pk).order_by('pk')
+            self.assertEqual(list(linked.values_list('value', flat=True)),
+                             ['  <0.0100 ', '  A:1; A:2  '])
+            self.assertEqual(upgraded.objects.filter(voided_at__isnull=False).count(), 1)
             with connection.cursor() as cursor:
                 cursor.execute('PRAGMA integrity_check')
                 self.assertEqual(cursor.fetchall(), [('ok',)])
