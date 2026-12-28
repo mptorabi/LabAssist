@@ -35,6 +35,10 @@ class CorrectionForm(forms.ModelForm):
         ):
             for key in FIELDS:
                 setattr(self.instance, key, None)
+        if ('unit' in data and self.instance._meta.label_lower == 'labs.labresult'
+                and data['unit'] != self.instance.unit):
+            # Temporary form instance only; the transactional writer recomputes it.
+            self.instance.unit_review = None
         return data
 
     def clean_full_name(self):

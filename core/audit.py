@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 from labs.structured_parser import derive, verify_structure
+from labs.unit_review import review_unit
 from labs.structured_schema_v1 import FIELDS
 from labs.structured_storage import require_unprocessed, unprocessed
 from .access import CREATE, READ
@@ -31,6 +32,8 @@ def snapshot(record):
     if record._meta.label_lower == 'labs.labresult' and unprocessed(record):
         for name in FIELDS:
             data.pop(name, None)
+    if record._meta.label_lower == 'labs.labresult' and record.unit_review is None:
+        data.pop('unit_review', None)
     return json.loads(json.dumps(data, cls=DjangoJSONEncoder))
 
 
@@ -62,7 +65,10 @@ def create_record(record, actor):
         raise PermissionDenied
     if record._meta.label_lower == 'labs.labresult':
         require_unprocessed(record)
+        if record.unit_review is not None:
+            raise ValidationError('Unit review must be generated on the server.')
         _derive_result(record)
+        record.unit_review = review_unit(record.lab_test, record.unit)
     record.created_by = actor
     record.full_clean()
     record.save()
@@ -98,6 +104,9 @@ def correct_record(model, pk, revision, values, reason, actor):
     for name, value in values.items():
         setattr(record, name, value)
     updates = [*values, 'updated_at']
+    if model._meta.label_lower == 'labs.labresult' and record.unit != before['unit']:
+        record.unit_review = review_unit(record.lab_test, record.unit)
+        updates.append('unit_review')
     if rederive:
         _derive_result(record)
         updates.extend(FIELDS)

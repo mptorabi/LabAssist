@@ -9,6 +9,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
 from django.utils.crypto import constant_time_compare, salted_hmac
 
+from .unit_review import review_unit
 from .structured_parser import derive
 from .models import LabReport, LabResult, SubmissionReceipt
 
@@ -113,9 +114,10 @@ def structure_proof(token, rows, header=None, matches=None):
     for row in rows:
         test_id = row['lab_test'].pk
         fields = derive(row['value'], row.get('result_kind', ''), test_id).storage_fields()
-        values.append(dict(row, lab_test=test_id, structure=fields))
+        values.append(dict(row, lab_test=test_id, structure=fields,
+                           unit_review=review_unit(row['lab_test'], row.get('unit', ''))))
     payload = json.dumps([token, header, values, matches], cls=DjangoJSONEncoder, sort_keys=True)
-    return salted_hmac('labs.review.v2', payload, algorithm='sha256').hexdigest()
+    return salted_hmac('labs.review.v3', payload, algorithm='sha256').hexdigest()
 
 
 class ReviewRequired(Exception):
