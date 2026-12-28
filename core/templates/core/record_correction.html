@@ -4,6 +4,7 @@
 <p>{{ record }}. <a href="{% url 'patients:detail' patient_id %}">Return to patient #{{ patient_id }}</a></p>
 <p>{% if history is not None %}Created by: {{ record.created_by|default:'Unknown / legacy or external record' }}. {% endif %}Current revision: {{ record.revision }}.</p>
 <p>Correct transcription only against the source record. Patient, report and test identities cannot be reassigned here. Units and values are never converted automatically.</p>
+{% if record.lab_test_id %}<p>Stored unit: <bdi class="reported-text">{{ record.unit|default:'—' }}</bdi>{% include 'labs/_unit_review.html' with review=record.reviewed_unit only %}</p>{% endif %}
 {% if record.voided_at %}<p role="alert"><strong>VOIDED — do not use this result.</strong> Corrections are disabled.</p>{% endif %}
 {% if record.replaced_by_id %}<p role="alert">REPLACED — corrections disabled. <a href="{% url 'labs:report_detail' patient_id record.replaced_by_id %}">View successor #{{ record.replaced_by_id }}</a></p>{% endif %}
 {% if can_change %}

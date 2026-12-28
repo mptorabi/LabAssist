@@ -37,7 +37,7 @@
 <th scope="row">{% if result.voided_at %}<strong>VOIDED — do not use</strong><br>{% endif %}<a href="{% url 'labs:result_report' patient.pk result.pk %}">{{ result.lab_test }}</a></th>
 <td>{{ result.test_date|date:"Y-m-d" }}</td>
 <td style="white-space:pre-wrap;">{{ result.value }} <small>({{ result.get_result_kind_display }})</small> <a href="{% url 'labs:result_corrections' patient.pk result.pk %}">Corrections and history</a></td>
-<td style="white-space:pre-wrap;">{{ result.unit|default:"Not provided" }}</td>
+<td style="white-space:pre-wrap;">{{ result.unit|default:"Not provided" }}{% include 'labs/_unit_review.html' with review=result.reviewed_unit only %}</td>
 <td style="white-space:pre-wrap;">{{ result.reference_range|default:"Not provided" }}</td>
 <td>{{ result.notes|default:"—"|linebreaksbr }}</td>
 </tr>

@@ -1,0 +1,18 @@
+<small style="display:block;white-space:normal">
+{% if not review %}Unit not reviewed.
+{% elif review.invalid %}Unit review unavailable. Check the source report.
+{% else %}
+{% if review.status == 'known' %}Recognized as <bdi>{{ review.symbol }}</bdi> ({{ review.family }}).
+{% elif review.status == 'missing' %}No unit supplied.
+{% elif review.status == 'ambiguous' %}Ambiguous unit. Check the original spelling.
+{% else %}Unknown unit. Check the original spelling.{% endif %}
+{% if review.fit == 'unexpected' %}<strong>Unexpected unit for this test. Verify against the report before relying on it.</strong>
+{% elif review.fit == 'listed' %}Listed suggestion, not clinical validation.
+{% elif review.fit == 'not_applicable' %}No unit expected.
+{% elif review.fit == 'custom' %}Custom test; no bundled rule applied.
+{% elif review.fit == 'review' %}Test definition needs review.
+{% elif review.fit == 'no_rule' %}No test-specific rule.
+{% else %}Suitability not assessed.{% endif %}
+No conversion. ({{ review.registry }}, {{ review.rules }})
+{% endif %}
+</small>

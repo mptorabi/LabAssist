@@ -176,6 +176,25 @@ class ReplacementTests(TestCase):
         self.assertEqual((successor.structured_kind, successor.number_text), ('exact', '12.5'))
         self.assertIsNone(successor.comparison_operator)
 
+    def test_replacement_keeps_retired_unit_review_separate(self):
+        old = correct_record(LabResult, self.row.pk, 0, {'unit': ' μmol/L '},
+                             'Synthetic correction', self.user)
+        data = self.reviewed()
+        data.update({'results-0-unit': 'U', 'action': 'confirm'})
+        stale = self.client.post(self.replace, data)
+        self.assertTrue(stale.context['reviewing'])
+        self.assertFalse(SubmissionReceipt.objects.exists())
+        data['review_proof'] = stale.context['review_proof']
+        self.assertEqual(self.client.post(self.replace, data).status_code, 302)
+        self.row.refresh_from_db()
+        self.assertIsNotNone(self.row.voided_at)
+        self.assertEqual((self.row.unit, self.row.unit_review), (' μmol/L ', old.unit_review))
+        event = RecordAudit.objects.get(action='void', record_id=self.row.pk)
+        self.assertEqual(event.after['unit_review'], old.unit_review)
+        successor = LabResult.objects.active().get()
+        self.assertEqual((successor.unit, successor.reviewed_unit['status']), ('U', 'ambiguous'))
+        self.assertIsNone(successor.reviewed_unit['key'])
+
     def test_existing_void_is_not_overwritten(self):
         void_result(actor=self.user, patient_pk=self.patient.pk, result_pk=self.row.pk,
                     revision=0, reason='Earlier reason')

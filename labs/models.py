@@ -355,6 +355,13 @@ class LabResult(AttributedRecord):
         max_length=255,
         help_text="Result exactly as reported, for example: 13.5, Negative, or <0.01.",
     )
+    unit_review = models.JSONField(null=True, blank=True, editable=False)
+
+    @property
+    def reviewed_unit(self):
+        from .unit_review import stored_review
+        return stored_review(self.unit, self.lab_test_id, self.unit_review)
+
     unit = models.CharField(
         max_length=100,
         blank=True,
@@ -379,6 +386,8 @@ class LabResult(AttributedRecord):
     def clean_fields(self, exclude=None):
         # Reject float and boolean inputs before Django coerces them to text/int.
         validate_structure(self)
+        if self.unit_review is not None and self.reviewed_unit.get('invalid'):
+            raise ValidationError('Unit assessment is inconsistent. Check the source record.')
         super().clean_fields(exclude=exclude)
 
     def clean(self):

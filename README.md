@@ -1,26 +1,29 @@
-# LabAssist — Phase 7A.8
+# LabAssist — Phase 7B.1
 
-**Structured results: consolidation and operator validation**
+**Unit management and standardization**
 
 LabAssist is an offline-first Windows application for recording laboratory results and reviewing patient history. It uses Django and SQLite. The interface and documentation are in English.
 
-**Current implementation:** authorized local operators can inspect stored result structures without changing historical records. **Design only:** storing components separately and reprocessing historical values. Phase 7A.8 adds integration tests and upgrade checks, with no runtime, database schema or dependency changes.
+**New:** entry previews and saved results distinguish recognized unit spellings from test-specific suggestions. Reported units remain verbatim. No conversion, clinical validation, chart regrouping or historical reprocessing. Unit edits refresh the separate assessment with an audit trail.
 
-[Upgrade from 7A.7](#upgrade-from-7a7) · [New installation](#new-installation) · [Run the inventory](#run-the-inventory) · [Validation](#validation) · [Phase documents](#phase-documents)
+[Upgrade from 7A.8](#upgrade-from-7a8) · [New installation](#new-installation) · [Run the inventory](#run-the-inventory) · [Validation](#validation) · [Phase documents](#phase-documents)
 
 > LabAssist does not independently verify recorded data, diagnose conditions or recommend treatment. It does not replace the original report or clinical judgment. Panel presets are entry shortcuts, not clinical recommendations.
 
-## Upgrade from 7A.7
+## Upgrade from 7A.8
 
 Stop the local server, [back up your database](docs/backup-restore.md) and follow the [safe update instructions](docs/local-setup.md). Keep the existing local key and database. After updating the code, run these commands from the repository root in PowerShell:
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py migrate --plan
+# On 7A.8 expect only labs.0015_unit_review. Rehearse on a restored copy first.
+.\.venv\Scripts\python.exe manage.py migrate
 .\.venv\Scripts\python.exe manage.py migrate --check
-.\.venv\Scripts\python.exe manage.py help summarize_result_structure
+.\.venv\Scripts\python.exe manage.py summarize_units
 ```
 
-An up-to-date 7A.7 database already has the required structured storage. If migrations are pending, review the existing installation guide before proceeding. Do not generate a migration, reinstall the catalogue or convert historical records for this phase. The inventory is optional, not a startup task.
+Stop on unexpected migrations. Do not generate migrations or reinstall the catalogue. Close old forms and reopen after upgrade. `summarize_units` is an optional read-only operator command; keep even aggregate counts private. See the [unit contract](docs/phase-7b/7b1-data-contract.md) for output semantics. The inventory below concerns 7A value structures only.
 
 ## Run the inventory
 
@@ -107,17 +110,22 @@ Initialize a private local key first. Django tests use a separate test database.
 .\.venv\Scripts\python.exe manage.py migrate --check
 .\.venv\Scripts\python.exe manage.py test patients.tests.PatientLabHistoryViewTests.test_history_displays_placeholder_for_empty_notes -v 2
 .\.venv\Scripts\python.exe manage.py test labs.test_legacy_review labs.test_report_replacement patients.tests.PatientLabHistoryViewTests labs.test_history -v 2
+.\.venv\Scripts\python.exe manage.py test labs.test_units labs.test_unit_migration -v 2
 .\.venv\Scripts\python.exe manage.py test labs.test_structured_consolidation -v 2
 .\.venv\Scripts\python.exe manage.py test labs.test_structured_migration -v 2
 .\.venv\Scripts\python.exe manage.py test labs.test_consolidation -v 2
 .\.venv\Scripts\python.exe manage.py test
 ```
 
-These commands are instructions, not evidence of a passing run. Record actual outcomes in the [7A.8 validation record](docs/phase-7a/7a8-validation.md). Resolve failures and verify manual acceptance before merging. Do not include real inventory output.
+These commands are instructions, not evidence of a passing run. Record actual outcomes in the [7B.1 validation record](docs/phase-7b/7b1-validation.md). Resolve failures and verify manual acceptance before merging. Do not include real inventory output.
 
 ## Phase documents
 
-### Current phase — 7A.8
+### Current phase — 7B.1
+
+[Requirements](docs/phase-7b/7b1-requirements.md) · [Data contract](docs/phase-7b/7b1-data-contract.md) · [Design](docs/phase-7b/7b1-design-decisions.md) · [Changelog](docs/phase-7b/7b1-changelog.md) · [Validation](docs/phase-7b/7b1-validation.md)
+
+### Structured results — 7A.8
 
 - [Scope and regression coverage](docs/phase-7a/7a8-requirements.md)
 - [Cross-workflow data contract](docs/phase-7a/7a8-data-contract.md)

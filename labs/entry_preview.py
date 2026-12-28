@@ -1,4 +1,5 @@
 """Display only: never pass preview data to a writer or review proof."""
+from .unit_review import review_unit
 from .structured_parser import derive
 
 
@@ -11,6 +12,10 @@ _WARNINGS = {
 
 
 def entry_preview(row):
+    return dict(_value_preview(row), unit_review=review_unit(row['lab_test'], row['unit']))
+
+
+def _value_preview(row):
     """Use only validated source fields and the offline base rules."""
     result = derive(row['value'], row['result_kind'], row['lab_test'].pk)
     if result.parse_status in _WARNINGS:

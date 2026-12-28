@@ -56,7 +56,7 @@
             <dd>{{ result.get_result_kind_display }}</dd>
 
             <dt>Unit</dt>
-            <dd>{{ result.unit|default:"Not recorded" }}</dd>
+            <dd>{{ result.unit|default:"Not recorded" }}{% include 'labs/_unit_review.html' with review=result.reviewed_unit only %}</dd>
 
             <dt>Reported reference range</dt>
             <dd>{{ result.reference_range|default:"Not recorded" }}</dd>
