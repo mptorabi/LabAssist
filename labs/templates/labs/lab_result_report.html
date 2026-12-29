@@ -65,10 +65,14 @@
             <dd>{{ result.notes|default:"Not recorded"|linebreaksbr }}</dd>
         </dl>
 
+        {% if conversion %}
+            {% include 'labs/_conversion.html' %}
+        {% endif %}
+
         <h2>Limitations</h2>
         <ul>
             <li>
-                Values, units and reference ranges are displayed as entered.
+                Recorded fields are displayed as entered. Conversion previews are separate.
                 They have not been independently verified.
             </li>
             {% if not result.unit %}

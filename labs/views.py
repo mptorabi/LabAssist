@@ -11,6 +11,7 @@ from .entry_preview import entry_preview
 from .forms import LabResultForm
 from .entry_catalog import entry_catalog
 from .models import LabResult
+from .unit_conversion import conversion_preview
 from .submissions import (ReviewRequired, SubmissionConflict, form_token,
                           require_confirmation, structure_proof, submit_once)
 
@@ -78,7 +79,7 @@ def lab_result_create(request, patient_pk):
 @permission_required(RESULT_READ, raise_exception=True)
 def lab_result_report(request, patient_pk, result_pk):
     result = get_object_or_404(
-        LabResult.objects.select_related("patient", "lab_test"),
+        LabResult.objects.select_related("patient", "lab_test", "report"),
         pk=result_pk,
         patient_id=patient_pk,
     )
@@ -89,5 +90,6 @@ def lab_result_report(request, patient_pk, result_pk):
         {
             "patient": result.patient,
             "result": result,
+            "conversion": conversion_preview(result, request.GET.getlist('target')),
         },
     )
