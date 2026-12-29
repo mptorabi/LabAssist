@@ -1,24 +1,23 @@
-# LabAssist — Phase 7B.1
+# LabAssist — Phase 7B.2
 
-**Unit management and standardization**
+**Unit conversion engine**
 
 LabAssist is an offline-first Windows application for recording laboratory results and reviewing patient history. It uses Django and SQLite. The interface and documentation are in English.
 
-**New:** entry previews and saved results distinguish recognized unit spellings from test-specific suggestions. Reported units remain verbatim. No conversion, clinical validation, chart regrouping or historical reprocessing. Unit edits refresh the separate assessment with an audit trail.
+**New:** open an eligible numeric Hemoglobin (`CBC_HGB`) result, select `g/L` or `g/dL` as the destination and choose **Preview conversion**. Expand **Calculation and source** for the exact product and rule. **Show original only** clears the preview. The reported value, unit and reference range remain unchanged. No clinical interpretation, chart regrouping or historical backfill.
 
-[Upgrade from 7A.8](#upgrade-from-7a8) · [New installation](#new-installation) · [Run the inventory](#run-the-inventory) · [Validation](#validation) · [Phase documents](#phase-documents)
+[Upgrade from 7B.1](#upgrade-from-7b1) · [New installation](#new-installation) · [Run the inventory](#run-the-inventory) · [Validation](#validation) · [Phase documents](#phase-documents)
 
 > LabAssist does not independently verify recorded data, diagnose conditions or recommend treatment. It does not replace the original report or clinical judgment. Panel presets are entry shortcuts, not clinical recommendations.
 
-## Upgrade from 7A.8
+## Upgrade from 7B.1
 
 Stop the local server, [back up your database](docs/backup-restore.md) and follow the [safe update instructions](docs/local-setup.md). Keep the existing local key and database. After updating the code, run these commands from the repository root in PowerShell:
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py check
 .\.venv\Scripts\python.exe manage.py migrate --plan
-# On 7A.8 expect only labs.0015_unit_review. Rehearse on a restored copy first.
-.\.venv\Scripts\python.exe manage.py migrate
+# Fully migrated 7B.1: expect no pending operations.
 .\.venv\Scripts\python.exe manage.py migrate --check
 .\.venv\Scripts\python.exe manage.py summarize_units
 ```
@@ -110,6 +109,7 @@ Initialize a private local key first. Django tests use a separate test database.
 .\.venv\Scripts\python.exe manage.py migrate --check
 .\.venv\Scripts\python.exe manage.py test patients.tests.PatientLabHistoryViewTests.test_history_displays_placeholder_for_empty_notes -v 2
 .\.venv\Scripts\python.exe manage.py test labs.test_legacy_review labs.test_report_replacement patients.tests.PatientLabHistoryViewTests labs.test_history -v 2
+.\.venv\Scripts\python.exe manage.py test labs.test_unit_conversion -v 2
 .\.venv\Scripts\python.exe manage.py test labs.test_units labs.test_unit_migration -v 2
 .\.venv\Scripts\python.exe manage.py test labs.test_structured_consolidation -v 2
 .\.venv\Scripts\python.exe manage.py test labs.test_structured_migration -v 2
@@ -117,11 +117,15 @@ Initialize a private local key first. Django tests use a separate test database.
 .\.venv\Scripts\python.exe manage.py test
 ```
 
-These commands are instructions, not evidence of a passing run. Record actual outcomes in the [7B.1 validation record](docs/phase-7b/7b1-validation.md). Resolve failures and verify manual acceptance before merging. Do not include real inventory output.
+These commands are instructions, not evidence of a passing run. Record actual outcomes in the [7B.2 validation record](docs/phase-7b/7b2-validation.md). Resolve failures and verify manual acceptance before merging. Do not include real inventory output.
 
 ## Phase documents
 
-### Current phase — 7B.1
+### Current phase — 7B.2
+
+[Requirements](docs/phase-7b/7b2-requirements.md) · [Data contract](docs/phase-7b/7b2-data-contract.md) · [Design](docs/phase-7b/7b2-design-decisions.md) · [Changelog](docs/phase-7b/7b2-changelog.md) · [Validation](docs/phase-7b/7b2-validation.md)
+
+### Unit management — 7B.1
 
 [Requirements](docs/phase-7b/7b1-requirements.md) · [Data contract](docs/phase-7b/7b1-data-contract.md) · [Design](docs/phase-7b/7b1-design-decisions.md) · [Changelog](docs/phase-7b/7b1-changelog.md) · [Validation](docs/phase-7b/7b1-validation.md)
 

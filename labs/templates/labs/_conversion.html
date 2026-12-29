@@ -1,0 +1,29 @@
+<section id="conversion" aria-labelledby="conversion-title">
+    <h2 id="conversion-title">Unit conversion</h2>
+    {% if conversion.reason %}<p>{{ conversion.reason }}</p>{% endif %}
+    {% if conversion.choices %}
+        <form method="get" action="{% url 'labs:result_report' patient.pk result.pk %}#conversion">
+            <label for="target">Destination unit</label>
+            <select id="target" name="target" required>
+                {% for choice in conversion.choices %}
+                    <option value="{{ choice.target }}"{% if choice == conversion.rule %} selected{% endif %}>{{ choice.symbol }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit">Preview conversion</button>
+            <a href="{% url 'labs:result_report' patient.pk result.pk %}">Show original only</a>
+        </form>
+    {% endif %}
+    {% if conversion.rule %}
+        {% load l10n %}
+        <p>Reported: <bdi>{{ result.value }} {{ result.unit }}</bdi> →
+            <strong>Derived preview: {{ conversion.display }} {{ conversion.rule.symbol }}</strong>
+            {% if conversion.rounded %}(rounded to 3 decimal places, ties to even){% endif %}</p>
+        <p>Not saved. The reported reference range has not been converted.</p>
+        <details>
+            <summary>Calculation and source</summary>
+            <p>{{ result.number_text }} × {{ conversion.rule.factor|unlocalize }} = {{ conversion.exact_text }} {{ conversion.rule.symbol }}</p>
+            <p>{{ result.lab_test.code }} · revision {{ result.revision }} · parser:{{ result.parser_version }} · {{ result.rule_set_key }} · {{ result.reviewed_unit.registry }} · {{ result.reviewed_unit.rules }} · {{ conversion.version }} · {{ conversion.rule.identifier }}</p>
+            <p>{{ conversion.rule.reference }}</p>
+        </details>
+    {% endif %}
+</section>
