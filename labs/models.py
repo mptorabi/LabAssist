@@ -355,6 +355,10 @@ class LabResult(AttributedRecord):
         max_length=255,
         help_text="Result exactly as reported, for example: 13.5, Negative, or <0.01.",
     )
+    reference_review = models.JSONField(null=True, blank=True, editable=False)
+    laboratory_flag = models.CharField(max_length=64, blank=True, default='',
+        help_text='Laboratory flag as printed, not the calculated position.')
+
     unit_review = models.JSONField(null=True, blank=True, editable=False)
 
     @property
@@ -386,6 +390,10 @@ class LabResult(AttributedRecord):
     def clean_fields(self, exclude=None):
         # Reject float and boolean inputs before Django coerces them to text/int.
         validate_structure(self)
+        if self.reference_review is not None:
+            from .reference_ranges import matches_reference
+            if not matches_reference(self.reference_range, self.reference_review):
+                raise ValidationError('Reference structure does not match the reported range.')
         if self.unit_review is not None and self.reviewed_unit.get('invalid'):
             raise ValidationError('Unit assessment is inconsistent. Check the source record.')
         super().clean_fields(exclude=exclude)

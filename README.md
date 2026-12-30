@@ -1,28 +1,32 @@
-# LabAssist — Phase 7B.2
+# LabAssist — Phase 7B.3
 
-**Unit conversion engine**
+**Reference Ranges & Evaluation**
 
 LabAssist is an offline-first Windows application for recording laboratory results and reviewing patient history. It uses Django and SQLite. The interface and documentation are in English.
 
-**New:** open an eligible numeric Hemoglobin (`CBC_HGB`) result, select `g/L` or `g/dL` as the destination and choose **Preview conversion**. Expand **Calculation and source** for the exact product and rule. **Show original only** clears the preview. The reported value, unit and reference range remain unchanged. No clinical interpretation, chart regrouping or historical backfill.
+**New:** enter the reported reference range and optional laboratory flag separately. Preview the calculated position, selected range and reason before saving. For example, a numeric Hemoglobin result of `14 g/dL` satisfies `12-16` but not `<14`. The calculated position is not a diagnosis and never replaces the printed flag. See [supported syntax and limits](docs/phase-7b/7b3-data-contract.md).
 
-[Upgrade from 7B.1](#upgrade-from-7b1) · [New installation](#new-installation) · [Run the inventory](#run-the-inventory) · [Validation](#validation) · [Phase documents](#phase-documents)
+**Unit conversion:** open an eligible numeric Hemoglobin (`CBC_HGB`) result, select `g/L` or `g/dL` as the destination and choose **Preview conversion**. Expand **Calculation and source** for the exact product and rule. **Show original only** clears the preview. The reported value, unit and reference range remain unchanged. No clinical interpretation, chart regrouping or historical backfill.
+
+[Upgrade from 7B.2](#upgrade-from-7b2) · [New installation](#new-installation) · [Run the inventory](#run-the-inventory) · [Validation](#validation) · [Phase documents](#phase-documents)
 
 > LabAssist does not independently verify recorded data, diagnose conditions or recommend treatment. It does not replace the original report or clinical judgment. Panel presets are entry shortcuts, not clinical recommendations.
 
-## Upgrade from 7B.1
+## Upgrade from 7B.2
 
 Stop the local server, [back up your database](docs/backup-restore.md) and follow the [safe update instructions](docs/local-setup.md). Keep the existing local key and database. After updating the code, run these commands from the repository root in PowerShell:
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py check
 .\.venv\Scripts\python.exe manage.py migrate --plan
-# Fully migrated 7B.1: expect no pending operations.
+# Fully migrated 7B.2: expect only labs.0016_reference_review.
+# Stop if the plan differs. Rehearse on an isolated copy first.
+.\.venv\Scripts\python.exe manage.py migrate
 .\.venv\Scripts\python.exe manage.py migrate --check
-.\.venv\Scripts\python.exe manage.py summarize_units
+.\.venv\Scripts\python.exe manage.py summarize_references
 ```
 
-Stop on unexpected migrations. Do not generate migrations or reinstall the catalogue. Close old forms and reopen after upgrade. `summarize_units` is an optional read-only operator command; keep even aggregate counts private. See the [unit contract](docs/phase-7b/7b1-data-contract.md) for output semantics. The inventory below concerns 7A value structures only.
+Stop on unexpected migrations. Do not generate migrations or reinstall the catalogue. Close old forms and reopen after upgrade. Older results remain unreviewed. `summarize_references` reports [private aggregate counts](docs/phase-7b/7b3-data-contract.md#inventory) without updating results. To roll back, restore matching code and the pre-upgrade backup together; reversing the migration drops the new fields. `summarize_units` is an optional read-only operator command; keep even aggregate counts private. See the [unit contract](docs/phase-7b/7b1-data-contract.md) for output semantics. The inventory below concerns 7A value structures only.
 
 ## Run the inventory
 
@@ -109,6 +113,7 @@ Initialize a private local key first. Django tests use a separate test database.
 .\.venv\Scripts\python.exe manage.py migrate --check
 .\.venv\Scripts\python.exe manage.py test patients.tests.PatientLabHistoryViewTests.test_history_displays_placeholder_for_empty_notes -v 2
 .\.venv\Scripts\python.exe manage.py test labs.test_legacy_review labs.test_report_replacement patients.tests.PatientLabHistoryViewTests labs.test_history -v 2
+.\.venv\Scripts\python.exe manage.py test labs.test_references labs.test_reference_migration -v 2
 .\.venv\Scripts\python.exe manage.py test labs.test_unit_conversion -v 2
 .\.venv\Scripts\python.exe manage.py test labs.test_units labs.test_unit_migration -v 2
 .\.venv\Scripts\python.exe manage.py test labs.test_structured_consolidation -v 2
@@ -117,11 +122,15 @@ Initialize a private local key first. Django tests use a separate test database.
 .\.venv\Scripts\python.exe manage.py test
 ```
 
-These commands are instructions, not evidence of a passing run. Record actual outcomes in the [7B.2 validation record](docs/phase-7b/7b2-validation.md). Resolve failures and verify manual acceptance before merging. Do not include real inventory output.
+These commands are instructions, not evidence of a passing run. Record actual outcomes in the [7B.3 validation record](docs/phase-7b/7b3-validation.md). Resolve failures and verify manual acceptance before merging. Do not include real inventory output.
 
 ## Phase documents
 
-### Current phase — 7B.2
+### Current phase — 7B.3
+
+[Requirements](docs/phase-7b/7b3-requirements.md) · [Data contract](docs/phase-7b/7b3-data-contract.md) · [Design](docs/phase-7b/7b3-design-decisions.md) · [Changelog](docs/phase-7b/7b3-changelog.md) · [Validation](docs/phase-7b/7b3-validation.md)
+
+### Unit conversion — 7B.2
 
 [Requirements](docs/phase-7b/7b2-requirements.md) · [Data contract](docs/phase-7b/7b2-data-contract.md) · [Design](docs/phase-7b/7b2-design-decisions.md) · [Changelog](docs/phase-7b/7b2-changelog.md) · [Validation](docs/phase-7b/7b2-validation.md)
 

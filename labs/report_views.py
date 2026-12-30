@@ -21,6 +21,7 @@ from patients.models import Patient
 
 from .entry_catalog import entry_catalog
 from .entry_preview import entry_preview
+from .reference_evaluation import evaluate
 from .models import LabPanel, LabReport, LabResult, LabTest
 from .report_forms import LabReportEntryForm, LabReportResultFormSet, LabReportResultRowForm
 
@@ -180,7 +181,7 @@ def lab_report_create(request, patient_pk, report_pk=None):
                     review_rows.append({
                         "lab_test": data["lab_test"],
                         "test_date": day,
-                        **{field: data[field] for field in ("value", "unit", "reference_range", "notes", "result_kind")},
+                        **{field: data[field] for field in ("value", "unit", "reference_range", "laboratory_flag", "notes", "result_kind")},
                     })
                 if not rows_valid:
                     review_rows.clear()
@@ -236,7 +237,7 @@ def lab_report_create(request, patient_pk, report_pk=None):
 
     if reviewing:
         # Display copies only, after proof and writer handling.
-        review_rows = [dict(row, preview=entry_preview(row)) for row in review_rows]
+        review_rows = [dict(row, preview=entry_preview(row, patient, header_form.instance)) for row in review_rows]
     catalog = entry_catalog()
     tests_by_id = {test["id"]: test for test in catalog}
     for row_form in result_formset:
@@ -245,7 +246,7 @@ def lab_report_create(request, patient_pk, report_pk=None):
         row_form.test_label = label
         if test:
             row_form.fields["unit"].widget.attrs["list"] = f'unit-options-{test["id"]}'
-        for name in ("value", "unit", "reference_range", "test_date", "notes", "result_kind"):
+        for name in ("value", "unit", "reference_range", "laboratory_flag", "test_date", "notes", "result_kind"):
             row_form.fields[name].widget.attrs.update({
                 "aria-label": f"{label}: {row_form.fields[name].label}",
                 "autocomplete": "off",
@@ -294,12 +295,15 @@ def lab_report_detail(request, patient_pk, report_pk):
     if report.has_foreign_replacement or report.results.exclude(patient_id=patient_pk).exists():
         return HttpResponse('Report unavailable: inconsistent patient links require review.',
                             status=409, content_type='text/plain; charset=utf-8')
-    results = (report.results.filter(patient_id=patient_pk).select_related('lab_test')
+    results = (report.results.filter(patient_id=patient_pk).select_related('lab_test', 'patient', 'report__replaces', 'report__replaced_by')
                .order_by('test_date', 'lab_test__name', 'pk'))
     query = search_query(request)
     if query:
         results = results.filter(Q(lab_test__name__icontains=query) | Q(lab_test__code__icontains=query))
     page = Paginator(results, 20).get_page(request.GET.get('page'))
+    # Only the REPORT_READ protected detail page may use stored report facts.
+    for result in page:
+        result.reference_position = evaluate(result, report_access=True)
     return render(request, "labs/lab_report_detail.html", {
         "patient": report.patient,
         "report": report,

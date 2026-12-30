@@ -59,7 +59,7 @@
             <dd>{{ result.unit|default:"Not recorded" }}{% include 'labs/_unit_review.html' with review=result.reviewed_unit only %}</dd>
 
             <dt>Reported reference range</dt>
-            <dd>{{ result.reference_range|default:"Not recorded" }}</dd>
+            <dd style="white-space:pre-wrap;">{{ result.reference_range|default:"Not recorded" }}{% include 'labs/_reference.html' with flag=result.laboratory_flag review=result.reference_review position=position only %}</dd>
 
             <dt>Notes</dt>
             <dd>{{ result.notes|default:"Not recorded"|linebreaksbr }}</dd>

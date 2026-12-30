@@ -11,6 +11,7 @@ from .entry_preview import entry_preview
 from .forms import LabResultForm
 from .entry_catalog import entry_catalog
 from .models import LabResult
+from .reference_evaluation import evaluate
 from .unit_conversion import conversion_preview
 from .submissions import (ReviewRequired, SubmissionConflict, form_token,
                           require_confirmation, structure_proof, submit_once)
@@ -32,18 +33,18 @@ def lab_result_create(request, patient_pk):
         actions = request.POST.getlist('action') or ['save']  # Legacy direct submissions.
         valid = form.is_valid()
         if actions == ['preview'] and valid:
-            proof = structure_proof(token, [form.cleaned_data])
-            preview = entry_preview(form.cleaned_data)
+            proof = structure_proof(token, [form.cleaned_data], patient=patient)
+            preview = entry_preview(form.cleaned_data, patient)
         elif len(actions) != 1 or actions[0] not in ('preview', 'edit', 'save', 'confirm'):
             form.add_error(None, 'Choose one available action. Nothing was saved.')
         elif actions[0] in ('save', 'confirm') and valid:
             try:
                 with submit_once(token, request.user, patient, "result"):
-                    proof = structure_proof(token, [form.cleaned_data])
+                    proof = structure_proof(token, [form.cleaned_data], patient=patient)
                     require_confirmation(request.POST, proof)
                     create_record(form.save(commit=False), request.user)
             except ReviewRequired:
-                preview = entry_preview(form.cleaned_data)
+                preview = entry_preview(form.cleaned_data, patient)
                 form.add_error(None, 'Review changed or expired. Check the result and confirm again.')
             except SubmissionConflict as exc:
                 conflict = str(exc)
@@ -90,6 +91,7 @@ def lab_result_report(request, patient_pk, result_pk):
         {
             "patient": result.patient,
             "result": result,
+            "position": evaluate(result, report_access=request.user.has_perm('labs.view_labreport')),
             "conversion": conversion_preview(result, request.GET.getlist('target')),
         },
     )

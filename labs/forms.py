@@ -20,7 +20,7 @@ class LabResultForm(forms.ModelForm):
         )
 
         # Store report text verbatim; whitespace-only values are still invalid.
-        for name in ("value", "unit", "reference_range", "notes"):
+        for name in ("value", "unit", "reference_range", "laboratory_flag", "notes"):
             self.fields[name].strip = False
 
     def clean_value(self):
@@ -38,6 +38,7 @@ class LabResultForm(forms.ModelForm):
             "result_kind",
             "unit",
             "reference_range",
+            "laboratory_flag",
             "notes",
         ]
         labels = {

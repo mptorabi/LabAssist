@@ -1,4 +1,7 @@
 """Display only: never pass preview data to a writer or review proof."""
+from .models import LabResult
+from .reference_evaluation import evaluate
+from .reference_ranges import parse_reference
 from .unit_review import review_unit
 from .structured_parser import derive
 
@@ -11,13 +14,17 @@ _WARNINGS = {
 }
 
 
-def entry_preview(row):
-    return dict(_value_preview(row), unit_review=review_unit(row['lab_test'], row['unit']))
+def entry_preview(row, patient, report=None):
+    value = derive(row['value'], row['result_kind'], row['lab_test'].pk)
+    draft = LabResult(patient=patient, **row, **value.storage_fields())
+    draft.unit_review = review_unit(draft.lab_test, draft.unit)
+    draft.reference_review = parse_reference(draft.reference_range)
+    return dict(_value_preview(value), unit_review=draft.unit_review,
+                reference_review=draft.reference_review,
+                position=evaluate(draft, report_access=True, draft=report))
 
 
-def _value_preview(row):
-    """Use only validated source fields and the offline base rules."""
-    result = derive(row['value'], row['result_kind'], row['lab_test'].pk)
+def _value_preview(result):
     if result.parse_status in _WARNINGS:
         return {'warning': _WARNINGS[result.parse_status]}
     if result.structured_kind == 'exact':

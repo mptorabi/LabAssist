@@ -1,0 +1,18 @@
+<div style="white-space:normal; margin-top:.4em; overflow-wrap:anywhere">
+    <div>Laboratory flag (reported): <bdi style="white-space:pre-wrap">{{ flag|default:"Not recorded" }}</bdi></div>
+    <div>Calculated position: <strong>{{ position.status }}</strong></div>
+    {% if position.selected %}<div>Range #{{ position.selected }} — {{ position.selection }}</div>{% endif %}
+    <div>{{ position.reason }}</div>
+    {% if review.parser == 'reference:1' and position.reason != 'Inconsistent reference structure.' %}
+    <details><summary>Reported reference · {{ review.status }} · {{ review.parser }}</summary>
+        <ol>{% for part in review.ranges %}<li><bdi style="white-space:pre-wrap">{{ part.raw }}</bdi> — {{ part.kind }}
+            {% if part.kind == 'numeric' %}
+                {% if part.lower != None %} · lower {% if part.lower_closed %}≥{% else %}&gt;{% endif %} {{ part.lower }}{% endif %}
+                {% if part.upper != None %} · upper {% if part.upper_closed %}≤{% else %}&lt;{% endif %} {{ part.upper }}{% endif %}
+                {% if part.unit %} · {{ part.unit }}{% else %} · no separate unit printed{% endif %}
+            {% endif %}
+        </li>{% endfor %}</ol>
+    </details>
+    {% endif %}
+    <small>Relative to the reported reference only. Not a clinical interpretation.</small>
+</div>
