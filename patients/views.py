@@ -8,6 +8,8 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.shortcuts import get_object_or_404, redirect, render
 from .forms import PatientForm
 from labs.models import LabTest
+from django.http import HttpResponseBadRequest
+from labs.trends import UNIT_OPTIONS, requested_unit, trend_source
 from labs.history import build_history
 from .models import Patient
 
@@ -19,10 +21,13 @@ def patient_lab_history(request, pk, lab_test_pk):
     patient = get_object_or_404(Patient, pk=pk)
     lab_test = get_object_or_404(LabTest, pk=lab_test_pk)
 
+    try:
+        target = requested_unit(request.GET)
+    except ValueError as error:
+        return HttpResponseBadRequest(str(error))
     lab_results = (
-        patient.lab_results.active()
+        trend_source(patient.lab_results)
         .filter(lab_test=lab_test)
-        .select_related("lab_test", "report")
         .order_by("-test_date", "-created_at", "-pk")
     )
 
@@ -35,8 +40,9 @@ def patient_lab_history(request, pk, lab_test_pk):
             "patient": patient,
             "lab_test": lab_test,
             "lab_results": lab_results,
+            'unit_options': UNIT_OPTIONS, 'display_unit': target,
             **build_history(
-                lab_results, show_report_context=request.user.has_perm("labs.view_labreport"),
+                lab_results, target=target, show_report_context=request.user.has_perm("labs.view_labreport"),
             ),
         },
     )

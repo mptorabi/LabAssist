@@ -1,7 +1,8 @@
 <p>
     A chart needs at least two results classified as <strong>Numeric</strong> with supported plain decimal values.
-    The test, unit, specimen, laboratory and reported reference range must match exactly, including case and spaces.
-    Unit, specimen and laboratory are required. Two empty reference ranges can match.
+    Test, axis unit, specimen and laboratory must match exactly. Unit, specimen and laboratory are required.
+    Reviewed exact measurements can share a chart across different reported ranges.
+    Legacy and custom observations require matching recorded units and ranges, including case and spaces.
     All results in this review remain in the tables.
 </p>
 <p>
@@ -25,8 +26,9 @@
         Value axes use observed values and may not start at zero.
     </p>
     <p>
-        Patient profile context is not applied to historical results. No unit conversion,
-        normalization, reference-range inference, correlation or diagnosis is performed.
+        Display units apply only to eligible Hemoglobin values. Calculations use exact values.
+        Ranges remain as reported, not in the selected display unit. Reference positions use the available
+        context for each observation and do not establish a diagnosis.
         A rise or fall alone does not indicate improvement or deterioration.
     </p>
 </details>

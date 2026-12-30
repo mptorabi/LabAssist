@@ -22,6 +22,7 @@ from patients.models import Patient
 from .entry_catalog import entry_catalog
 from .entry_preview import entry_preview
 from .reference_evaluation import evaluate
+from .trends import TARGETS
 from .models import LabPanel, LabReport, LabResult, LabTest
 from .report_forms import LabReportEntryForm, LabReportResultFormSet, LabReportResultRowForm
 
@@ -308,6 +309,7 @@ def lab_report_detail(request, patient_pk, report_pk):
         "patient": report.patient,
         "report": report,
         "results": page,
+        "display_targets": TARGETS,
         "page_obj": page,
         "query": query,
     })

@@ -1,7 +1,9 @@
-"""Offline, recorded-data-only PDF rendering. No network or database writes."""
+"""Offline PDF rendering with optional, separately labelled calculations."""
 from pathlib import Path
 
 from fpdf import FPDF
+
+from .trends import TARGETS, measurement, position
 
 FONT = Path(__file__).resolve().parent / "pdf_fonts" / "DejaVuSans.ttf"
 NOTICE = (
@@ -25,10 +27,10 @@ class ReportPDF(FPDF):
     def footer(self):
         self.set_y(-15)
         self.set_font("Recorded", size=8)
-        self.cell(0, 5, f"Confidential | Recorded data only | Page {self.page_no()}", align="C")
+        self.cell(0, 5, f"Confidential | {self.scope} | Page {self.page_no()}", align="C")
 
 
-def render_report_pdf(report, results, history, history_total, generated_at, *, omitted=0):
+def render_report_pdf(report, results, history, history_total, generated_at, *, omitted=0, target=''):
     """Render a materialized snapshot; unsupported glyphs fail, never disappear."""
     pdf = ReportPDF()
     pdf.add_font("Recorded", fname=str(FONT))
@@ -36,7 +38,8 @@ def render_report_pdf(report, results, history, history_total, generated_at, *, 
     pdf.set_text_shaping(True)
     pdf.set_auto_page_break(True, margin=22)
     pdf.set_margins(16, 16, 16)
-    pdf.set_title("LabAssist recorded-data report")
+    pdf.scope = 'Recorded data + calculations' if target else 'Recorded data only'
+    pdf.set_title('LabAssist ' + pdf.scope)
     pdf.set_creator("LabAssist")
     pdf.record_identifiers = f"LabAssist | Patient ID {report.patient_id} | Report ID {report.pk}"
     pdf.add_page()
@@ -64,15 +67,42 @@ def render_report_pdf(report, results, history, history_total, generated_at, *, 
         field("Explicit result classification", result.get_result_kind_display())
         field("Recorded unit", result.unit)
         field("Recorded reference range", result.reference_range)
+        if result.laboratory_flag:
+            field('Recorded laboratory flag', result.laboratory_flag)
         field("Recorded notes", result.notes)
+        if target:
+            reading = measurement(result, target)
+            reference = position(result, True)
+            text('Software calculations (not reported data)', 11)
+            field('Unit decision', reading.status)
+            if reading.standard:
+                field('Standard unit', reading.standard)
+            if reading.display:
+                field('Display value', reading.display)
+            if reading.rule:
+                field('Direct conversion rule', reading.rule)
+            if reading.reason:
+                field('Unit decision basis', reading.reason)
+            field('Reference position', reference.status)
+            if reference.selected:
+                field('Selected range', f'#{reference.selected}: {reference.selection}')
+            field('Position basis', reference.reason)
 
-    text("LabAssist — Recorded data report", 16)
-    text(NOTICE)
+    text('LabAssist — ' + pdf.scope if target else 'LabAssist — Recorded data report', 16)
+    if target:
+        text('Confidential patient information. User-entered data; not independently verified. '
+             'Calculations are not diagnoses, recommendations or laboratory findings.')
+        field('Requested display unit for eligible Hemoglobin results', TARGETS[target])
+        text('Other tests retain their units. Reference ranges remain as recorded. '
+             'Reference positions are evaluated separately for each observation.')
+    else:
+        text(NOTICE)
     field("Export generated at (UTC)", generated_at.isoformat())
     text("This export reflects current stored revisions, not a signed original laboratory report.")
     pdf.ln(4)
-    text("Recorded values and classifications are shown without derived formats. "
-         "Inclusion in this report does not imply chart eligibility.")
+    if not target:
+        text('Recorded values and classifications are shown without derived formats.')
+    text('Inclusion in this report does not imply chart eligibility.')
     patient = report.patient
     text("Patient", 13)
     field("Patient ID / revision", f"{patient.pk} / {patient.revision}")
@@ -105,7 +135,9 @@ def render_report_pdf(report, results, history, history_total, generated_at, *, 
     text(
         "Same patient and exact catalog test ID only, with a test date strictly "
         "before the earliest date of that test in this report. Current report "
-        "excluded. Same-day results excluded. No unit equivalence or trend is inferred."
+        "excluded. Same-day results excluded. "
+        + ("Inclusion does not imply comparability." if target else
+           "No unit equivalence or trend is inferred.")
     )
     text(f"Showing {len(history)} of {history_total} matching results, newest first (maximum 100).")
     if not history:

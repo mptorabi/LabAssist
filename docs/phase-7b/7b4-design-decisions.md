@@ -1,0 +1,8 @@
+# 7B.4 — Design decisions
+
+1. **One measurement service, distinct decisions.** `labs/trends.py` delegates conversions to the versioned rules and position to the existing evaluator. `labs/history.py` owns grouping and plot bounds. A convertible result need not have a comparable peer; a comparable result need not have an applicable reference.
+2. **Opt in, never rewrite.** GET selection is local to each view. Recorded labels remain the default. Decimal products, not rounded single-result previews, drive the axis. Raw entries and flags remain visible even if a calculation is unavailable.
+3. **Do not group by limits for reviewed measurements.** A changed range need not break a comparable series. Show each range with its observation instead of assigning a current range to historical points. Keep unreviewed records separate to avoid claiming reviewed equivalence.
+4. **Keep access at the boundary.** Views enforce permissions and scope before selection. Context labels require report access. Inconsistent links cannot provide labels, calculations or export history. No new endpoints or write paths.
+5. **Materialize before PDF rendering.** Select related rows in one read transaction. Defer structured fields for recorded-only exports. Render after releasing the transaction, with no lazy reads. Related history is bounded; History and Comparison still materialize all selected results. Query-count stability does not imply constant memory, response size or latency. Use date filters for large comparisons.
+6. **No schema change.** No stored display values, backfill or dependency change. Restore the missing aggregate operator command from the previous phase rather than weakening migration tests. Verify an actual backup independently of the test suite.

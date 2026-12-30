@@ -7,6 +7,7 @@ from typing import NamedTuple
 from django.core.exceptions import ValidationError
 
 from .structured_schema_v1 import FIELDS
+from .trends import measurement, position as reference_position
 from .structured_storage import validate_structure
 
 NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)\Z")
@@ -32,23 +33,26 @@ def numeric_value(text):
 class _GroupKey(NamedTuple):
     test_id: int
     unit: str
-    reference_range: str
+    reference_range: str | None
     result_kind: str
     specimen: str
     laboratory: str
     isolated_row: int | None
 
 
-def _group_key(result, position):
+def _group_key(result, position, reading):
     report = result.report
     specimen = laboratory = ''
-    if report is not None and report.patient_id == result.patient_id:
+    if report is not None and reading.status != 'Unavailable' and report.patient_id == result.patient_id:
         specimen = report.specimen
         laboratory = report.laboratory_name
     # Strip only to detect absence. Never normalize a label for matching.
     complete = result.unit.strip() and specimen.strip() and laboratory.strip()
-    return _GroupKey(result.lab_test_id, result.unit, result.reference_range,
-                     result.result_kind, specimen, laboratory, None if complete else position)
+    # None is a separate reviewed series, never a wildcard for legacy rows.
+    reference = None if reading.exact else result.reference_range
+    return _GroupKey(result.lab_test_id, reading.axis or result.unit, reference,
+                     result.result_kind, specimen, laboratory,
+                     None if complete and not reading.blocked else position)
 
 
 FORMAT_LABELS = {
@@ -93,7 +97,7 @@ def _plot_value(result, key, value, veto):
         return None, 'Not plotted: unit not recorded.'
     if value is None:
         return None, 'Not plotted: not a supported plain decimal (or outside plotting bounds).'
-    if key.isolated_row is not None:
+    if not key.specimen.strip() or not key.laboratory.strip():
         return None, 'Not plotted: specimen or laboratory not recorded.'
     if veto:
         return None, 'Not plotted: no matching exact structured value.'
@@ -127,7 +131,7 @@ def _chart(unit, observations):
             'ticks': ticks, 'same_day': start == end}
 
 
-def grouped_history(results, *, show_report_context=False):
+def grouped_history(results, *, show_report_context=False, target=''):
     """Return input-order rows and first-seen groups for one patient.
 
     Apply scope and date filters before calling. Both views join reports up front.
@@ -136,15 +140,24 @@ def grouped_history(results, *, show_report_context=False):
     rows = []
     groups = defaultdict(list)
     for position, result in enumerate(results):
-        if getattr(result, 'voided_at', None) is not None:
+        if (getattr(result, 'voided_at', None) is not None
+                or getattr(result.report, 'replaced_by_id', None)):
             continue
         if rows and result.patient_id != rows[0]['result'].patient_id:
             raise ValueError('Comparison must contain one patient.')
-        key = _group_key(result, position)
+        reading = measurement(result, target)
+        key = _group_key(result, position, reading)
         raw = numeric_value(result.value) if key.result_kind == 'numeric' else None
         label, veto = _stored_format(result, raw)
         value, reason = _plot_value(result, key, raw, veto)
-        row = {'result': result, 'reason': reason, 'stored_format': label}
+        if not reason and reading.blocked:
+            value, reason = None, 'Not plotted: ' + reading.reason
+        if value is not None and reading.exact:
+            value = numeric_value(reading.exact)
+            if value is None:
+                reason = 'Not plotted: display value outside plotting bounds.'
+        row = {'result': result, 'reason': reason, 'stored_format': label,
+               'reading': reading, 'position': reference_position(result, show_report_context)}
         rows.append(row)
         groups[key].append((row, value))
 
@@ -155,11 +168,33 @@ def grouped_history(results, *, show_report_context=False):
         if show_report_context and (key.specimen or key.laboratory):
             labels = {'specimen': key.specimen, 'laboratory': key.laboratory}
         observations = [(row['result'], value) for row, value in members if value is not None]
+        references = {(row['result'].reference_range, row['result'].unit) for row, _ in members}
+        if len(references) == 1:
+            reference, source_unit = references.pop()
+            if reference and source_unit != key.unit:
+                reference = f'{reference} (recorded result unit: {source_unit}; range not converted)'
+        else:
+            reference = 'Varies by observation — see table'
+        reviewed = sum(bool(row['reading'].exact) for row, _ in members)
+        for row, _ in members:
+            if row['reading'].exact:
+                if key.isolated_row is not None:
+                    row['comparison'] = 'Insufficient specimen or laboratory context.'
+                elif reviewed < 2:
+                    row['comparison'] = 'No other reviewed value matches this test, unit and sample context.'
+                else:
+                    row['comparison'] = 'Matching test, display unit, specimen and laboratory.'
         charts = []
         if len(observations) >= 2:
             chart_number += 1
-            charts.append({**_chart(key.unit, observations), 'number': chart_number,
-                           'reference_range': key.reference_range, **labels})
+            chart = _chart(key.unit, observations)
+            by_id = {id(row['result']): row for row, _ in members}
+            for point in chart['points']:
+                point['row'] = by_id[id(point['result'])]
+            charts.append({**chart, 'number': chart_number,
+                           'converted': any(row['reading'].rule or row['result'].unit != key.unit
+                                            for row, _ in members),
+                           'reference_range': reference, **labels})
         for row, value in members:
             if value is not None:
                 if charts:
@@ -169,16 +204,16 @@ def grouped_history(results, *, show_report_context=False):
             if row['reason']:
                 row.update(labels)
         sections.append({
-            **labels, 'reference_range': key.reference_range, 'result_kind': key.result_kind,
+            **labels, 'reference_range': reference, 'result_kind': key.result_kind,
             'history_rows': [row for row, _ in members], 'history_charts': charts,
         })
     return rows, sections
 
 
-def build_history(results, *, show_report_context=False):
+def build_history(results, *, show_report_context=False, target=''):
     results = list(results)
     if len({(r.patient_id, r.lab_test_id) for r in results}) > 1:
         raise ValueError('History must contain one patient and one catalog test.')
-    rows, sections = grouped_history(results, show_report_context=show_report_context)
+    rows, sections = grouped_history(results, show_report_context=show_report_context, target=target)
     return {'history_rows': rows,
             'history_charts': [chart for section in sections for chart in section['history_charts']]}
