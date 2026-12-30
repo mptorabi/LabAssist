@@ -772,28 +772,12 @@ class PatientLabHistoryViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(
-            response,
-            (
-                "<tr>"
-                f"<td>{self.newer_result.test_date:%Y-%m-%d}</td>"
-                "<td>"
-                f'<a href="{escape(report_url)}">'
-                f"{escape(self.newer_result.value)}"
-                "</a>"
-                "</td>"
-                "<td>synthetic-unit</td>"
-                "<td>synthetic-range</td>"
-                "<td>Not classified</td>"
-                "<td>No stored structure</td>"
-                "<td>Not recorded</td>"
-                "<td>"
-                "Not plotted: result not classified."
-                "</td>"
-                "</tr>"
-            ),
-            html=True,
-        )
+        self.assertContains(response, '<td class="result-notes">Not recorded</td>', count=1, html=True)
+        self.assertContains(response, f'<td>{self.newer_result.test_date:%Y-%m-%d}</td>', html=True)
+        self.assertContains(response, f'<a href="{escape(report_url)}">{escape(self.newer_result.value)}</a>', html=True)
+        for label in ('synthetic-unit', 'synthetic-range', 'Not classified', 'No stored structure',
+                      'Not plotted: result not classified.'):
+            self.assertContains(response, label)
 
     def test_same_test_date_orders_by_creation_time_newest_first(self):
         from datetime import timedelta

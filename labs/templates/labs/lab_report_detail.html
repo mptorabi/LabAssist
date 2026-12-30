@@ -10,6 +10,18 @@
 <p><a href="{% url 'labs:report_replace' patient.pk report.pk %}">Replace this report</a></p>
 {% endif %}
 <p><a href="{% url 'labs:report_pdf' patient.pk report.pk %}">Download recorded-data PDF</a></p>
+<details>
+    <summary>Optional PDF with software calculations</summary>
+    <p>Includes recorded data and per-result reference positions where available. The display unit applies only to eligible Hemoglobin results, including earlier results. Calculations are not laboratory findings or diagnoses.</p>
+    <form method="get" action="{% url 'labs:report_pdf' patient.pk report.pk %}">
+        <label for="pdf-display-unit">Hemoglobin display unit</label>
+        <select id="pdf-display-unit" name="display_unit" required>
+            <option value="">Choose a unit</option>
+            {% for key, symbol in display_targets.items %}<option value="{{ key }}">{{ symbol }}</option>{% endfor %}
+        </select>
+        <button type="submit">Download PDF with calculations</button>
+    </form>
+</details>
 <p>The PDF contains confidential patient information and up to 100 related earlier results. Save and share it securely. It is not an independently verified laboratory report.</p>
 {% endif %}
 <p><a href="{% url 'labs:report_corrections' patient.pk report.pk %}">Report corrections and history</a></p>

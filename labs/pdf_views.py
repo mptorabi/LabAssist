@@ -9,7 +9,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from core.access import REPORT_READ
-from .structured_schema_v1 import FIELDS
+from .trends import export_source, requested_unit
 from .models import LabReport, LabResult
 from .pdf_export import UnsupportedPDFText, render_report_pdf
 
@@ -19,6 +19,10 @@ from .pdf_export import UnsupportedPDFText, render_report_pdf
 @permission_required(REPORT_READ, raise_exception=True)
 @require_GET
 def lab_report_pdf(request, patient_pk, report_pk):
+    try:
+        target = requested_unit(request.GET)
+    except ValueError as error:
+        return HttpResponse(str(error), status=400, content_type='text/plain')
     # Materialize one SQLite read transaction, then release it before rendering.
     with transaction.atomic():
         report = get_object_or_404(
@@ -34,18 +38,17 @@ def lab_report_pdf(request, patient_pk, report_pk):
                 "No PDF was generated.",
                 status=409, content_type="text/plain; charset=utf-8",
             )
-        results = list(report.results.active().filter(patient_id=patient_pk).select_related(
-            "lab_test"
-        ).defer(*FIELDS).order_by("test_date", "pk"))
+        results = list(export_source(report.results.filter(patient_id=patient_pk), target)
+                       .order_by('test_date', 'pk'))
         earliest = {}
         for result in results:
             earliest.setdefault(result.lab_test_id, result.test_date)
         criteria = Q(pk__in=[])
         for test_id, date in earliest.items():
             criteria |= Q(lab_test_id=test_id, test_date__lt=date)
-        previous = LabResult.objects.active().filter(
+        previous = export_source(LabResult.objects.filter(
             criteria, patient_id=patient_pk,
-        ).exclude(report_id=report.pk).select_related("lab_test").defer(*FIELDS).order_by(
+        ).exclude(report_id=report.pk), target).order_by(
             "-test_date", "-created_at", "-pk"
         )
         history_total = previous.count()
@@ -53,7 +56,7 @@ def lab_report_pdf(request, patient_pk, report_pk):
         omitted = report.results.voided().count()
         generated_at = timezone.now()
     try:
-        content = render_report_pdf(report, results, history, history_total, generated_at, omitted=omitted)
+        content = render_report_pdf(report, results, history, history_total, generated_at, omitted=omitted, target=target)
     except UnsupportedPDFText:
         response = HttpResponse(
             "PDF export unavailable: recorded text contains a character not supported "

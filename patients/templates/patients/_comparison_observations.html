@@ -1,5 +1,5 @@
 {% for chart in history_charts %}
-    <h3 id="chart-{{ chart.number }}">Chart {{ chart.number }} · Recorded unit: <span class="plot-label">{{ chart.unit }}</span> ({{ chart.count }} observations)</h3>
+    <h3 id="chart-{{ chart.number }}">Chart {{ chart.number }} · {% if chart.converted %}Display{% else %}Recorded{% endif %} unit: <span class="plot-label">{{ chart.unit }}</span> ({{ chart.count }} observations)</h3>
     {% if not in_comparison %}
         <p>
             {% include "patients/_plot_labels.html" with context=chart only %}
@@ -10,11 +10,11 @@
         Observed minimum: {{ chart.low }}; maximum: {{ chart.high }}.
         Dates: {{ chart.start|date:"Y-m-d" }} to {{ chart.end|date:"Y-m-d" }}.
     </p>
-    <p>Vertical axis: recorded value ({{ chart.unit }}). Tick labels prefixed with ~ are rounded; exact values remain in the table.</p>
+    <p>Vertical axis: {% if chart.converted %}display{% else %}recorded{% endif %} value ({{ chart.unit }}). Tick labels prefixed with ~ are rounded; exact values remain in the table.</p>
     <div class="plot-scroll" role="region" aria-labelledby="chart-{{ chart.number }}" tabindex="0">
         <svg viewBox="0 0 720 330" role="img"
              aria-label="Chart {{ chart.number }}: recorded observations; exact values and dates are in the table below">
-            <text x="120" y="20" font-size="14">Recorded value</text>
+            <text x="120" y="20" font-size="14">{% if chart.converted %}Display{% else %}Recorded{% endif %} value</text>
             {% for tick in chart.ticks %}
                 <path d="M120 {{ tick.y }} H600" fill="none" stroke="#ddd"/>
                 <text x="110" y="{{ tick.y }}" text-anchor="end"
@@ -23,7 +23,7 @@
             <path d="M120 40 V240 H600" fill="none" stroke="black"/>
             {% for point in chart.points %}
                 <circle cx="{{ point.x }}" cy="{{ point.y }}" r="5" fill="#145da0">
-                    <title>{{ point.result.test_date|date:"Y-m-d" }}: {{ point.result.value }} {{ chart.unit }} (result #{{ point.result.pk }})</title>
+                    <title>{{ point.result.test_date|date:"Y-m-d" }}: {{ point.result.value }} {{ point.result.unit }} (result #{{ point.result.pk }}){% if chart.converted %} · Display: {{ point.row.reading.display }} {{ point.row.reading.rule }}{% endif %} · Reported range: {{ point.result.reference_range|default:"Not recorded" }} · {{ point.row.position.status }}</title>
                 </circle>
             {% endfor %}
             {% if chart.same_day %}
@@ -59,11 +59,24 @@
                 <tr>
                     <td>{{ row.result.test_date|date:"Y-m-d" }}</td>
                     <td><a href="{% url 'labs:result_report' patient.pk row.result.pk %}">{{ row.result.value }}</a></td>
-                    <td>{{ row.result.unit|default:"Not recorded" }}</td>
-                    <td>{{ row.result.reference_range|default:"Not recorded" }}</td>
+                    <td>{{ row.result.unit|default:"Not recorded" }}
+                        {% if row.reading.standard %}<br>Standard: {{ row.reading.standard }}{% endif %}
+                        {% if row.reading.display %}<br>Display: <strong>{{ row.reading.display }}</strong>{% endif %}
+                        <br>{{ row.reading.status }} {{ row.reading.rule }}
+                        {% if row.reading.reason %}<br>{{ row.reading.reason }}{% endif %}
+                        {% if row.comparison %}<br>{{ row.comparison }}{% endif %}
+                    </td>
+                    <td>{{ row.result.reference_range|default:"Not recorded" }}
+                        {% if row.result.laboratory_flag %}<br>Recorded laboratory flag: {{ row.result.laboratory_flag }}{% endif %}
+                        <br>Calculated position: {{ row.position.status }}
+                        <details><summary>Basis</summary>
+                            {% if row.position.selected %}Range #{{ row.position.selected }}: {{ row.position.selection }}.{% endif %}
+                            {{ row.position.reason }}
+                        </details>
+                    </td>
                     <td>{{ row.result.get_result_kind_display|default:"Not classified" }}</td>
                     <td>{{ row.stored_format }}</td>
-                    <td>{{ row.result.notes|default:"Not recorded"|linebreaksbr }}</td>
+                    <td class="result-notes">{{ row.result.notes|default:"Not recorded"|linebreaksbr }}</td>
                     <td>
                         {% if row.reason %}
                             {{ row.reason }}
