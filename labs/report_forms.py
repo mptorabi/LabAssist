@@ -78,6 +78,8 @@ class LabReportResultRowForm(forms.Form):
         required=False,
         strip=False,
     )
+    laboratory_flag = forms.CharField(max_length=64, required=False, strip=False,
+                                      label='Laboratory flag as printed')
     reference_range = forms.CharField(
         label="Reported reference range",
         max_length=255,
@@ -127,7 +129,7 @@ class LabReportResultRowForm(forms.Form):
 
         has_other_data = any(
             bool(cleaned_data.get(field, "").strip())
-            for field in ("unit", "reference_range", "notes", "result_kind")
+            for field in ("unit", "reference_range", "laboratory_flag", "notes", "result_kind")
         ) or cleaned_data.get("test_date") is not None
 
         if not has_value and has_other_data:

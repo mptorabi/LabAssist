@@ -38,7 +38,7 @@
 <td>{{ result.test_date|date:"Y-m-d" }}</td>
 <td style="white-space:pre-wrap;">{{ result.value }} <small>({{ result.get_result_kind_display }})</small> <a href="{% url 'labs:result_corrections' patient.pk result.pk %}">Corrections and history</a></td>
 <td style="white-space:pre-wrap;">{{ result.unit|default:"Not provided" }}{% include 'labs/_unit_review.html' with review=result.reviewed_unit only %}</td>
-<td style="white-space:pre-wrap;">{{ result.reference_range|default:"Not provided" }}</td>
+<td style="white-space:pre-wrap;">{{ result.reference_range|default:"Not provided" }}{% include 'labs/_reference.html' with flag=result.laboratory_flag review=result.reference_review position=result.reference_position only %}</td>
 <td>{{ result.notes|default:"—"|linebreaksbr }}</td>
 </tr>
 {% empty %}<tr><td colspan="6">{% if query %}No matching results.{% else %}No linked results.{% endif %}</td></tr>{% endfor %}

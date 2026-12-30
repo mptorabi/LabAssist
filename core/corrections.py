@@ -20,7 +20,7 @@ class CorrectionForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for name in ('value', 'unit', 'reference_range', 'notes', 'laboratory_name', 'report_number',
+        for name in ('value', 'unit', 'reference_range', 'laboratory_flag', 'notes', 'laboratory_name', 'report_number',
                      'specimen', 'collection_time_text', 'received_time_text'):
             if name in self.fields:
                 self.fields[name].strip = False
@@ -35,6 +35,9 @@ class CorrectionForm(forms.ModelForm):
         ):
             for key in FIELDS:
                 setattr(self.instance, key, None)
+        if ('reference_range' in data and self.instance._meta.label_lower == 'labs.labresult'
+                and data['reference_range'] != self.instance.reference_range):
+            self.instance.reference_review = None
         if ('unit' in data and self.instance._meta.label_lower == 'labs.labresult'
                 and data['unit'] != self.instance.unit):
             # Temporary form instance only; the transactional writer recomputes it.

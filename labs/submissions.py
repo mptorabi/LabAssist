@@ -9,6 +9,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
 from django.utils.crypto import constant_time_compare, salted_hmac
 
+from .reference_ranges import parse_reference
 from .unit_review import review_unit
 from .structured_parser import derive
 from .models import LabReport, LabResult, SubmissionReceipt
@@ -51,6 +52,8 @@ def submit_once(token, user, patient, kind):
             raise SubmissionConflict(
                 "This form was already saved. No additional record was created."
             ) from None
+        # Bind confirmation to the context visible after claiming the write lock.
+        patient.refresh_from_db(fields=['date_of_birth', 'sex_assigned_at_birth'])
         yield  # Any exception rolls back the receipt, clinical records and audit.
 
 
@@ -97,7 +100,7 @@ def review_challenge(user, patient, token, header, rows, *, replacing=None):
     if user.has_perm("labs.view_labreport"):
         matches = list(_matches(patient, header, rows, replacing))
         if not matches and replacing is None:
-            return '', structure_proof(token, rows, header, matches)
+            return '', structure_proof(token, rows, header, matches, patient=patient)
         warning = 'A similar report exists for this patient. Verify the source before saving another report.'
         if replacing is not None:
             warning = ('Another similar report exists. Check that only the selected source should be replaced.'
@@ -106,18 +109,20 @@ def review_challenge(user, patient, token, header, rows, *, replacing=None):
         # No existence oracle for someone who can enter but cannot read reports.
         matches = None
         warning = "You cannot view previous reports. Verify this is a separate report with an authorized reviewer."
-    return warning, structure_proof(token, rows, header, matches)
+    return warning, structure_proof(token, rows, header, matches, patient=patient)
 
 
-def structure_proof(token, rows, header=None, matches=None):
+def structure_proof(token, rows, header=None, matches=None, *, patient):
     values = []
     for row in rows:
         test_id = row['lab_test'].pk
         fields = derive(row['value'], row.get('result_kind', ''), test_id).storage_fields()
         values.append(dict(row, lab_test=test_id, structure=fields,
+                           reference_review=parse_reference(row.get('reference_range', '')),
                            unit_review=review_unit(row['lab_test'], row.get('unit', ''))))
-    payload = json.dumps([token, header, values, matches], cls=DjangoJSONEncoder, sort_keys=True)
-    return salted_hmac('labs.review.v3', payload, algorithm='sha256').hexdigest()
+    context = [patient.date_of_birth, patient.sex_assigned_at_birth]
+    payload = json.dumps([token, header, values, matches, context], cls=DjangoJSONEncoder, sort_keys=True)
+    return salted_hmac('labs.review.v4', payload, algorithm='sha256').hexdigest()
 
 
 class ReviewRequired(Exception):

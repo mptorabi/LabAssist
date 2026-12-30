@@ -49,7 +49,7 @@ Panels are entry presets, not recommendations to order tests.</p>
             <tbody>{% for row in review_rows %}<tr>
                 <th scope="row">{{ row.lab_test }}</th><td>{{ row.test_date|date:"Y-m-d" }}</td>
                 <td class="reported-text"><bdi>{{ row.value }}</bdi> ({{ row.result_kind|default:"Not classified" }}){% include 'labs/_structure_preview.html' with preview=row.preview only %}</td><td class="reported-text">{{ row.unit|default:"—" }}{% include 'labs/_unit_review.html' with review=row.preview.unit_review only %}</td>
-                <td class="reported-text">{{ row.reference_range|default:"—" }}</td>
+                <td class="reported-text">{{ row.reference_range|default:"—" }}{% include 'labs/_reference.html' with flag=row.laboratory_flag review=row.preview.reference_review position=row.preview.position only %}</td>
                 <td class="reported-text">{{ row.notes|default:"—" }}</td>
             </tr>{% endfor %}</tbody>
         </table></div>
@@ -133,7 +133,7 @@ Panels are entry presets, not recommendations to order tests.</p>
                 <th scope="row">{{ row_form.test_label }}{{ row_form.lab_test }}{{ row_form.lab_test.errors }}{{ row_form.non_field_errors }}</th>
                 <td>{{ row_form.value }}{{ row_form.value.errors }}</td>
                 <td>{{ row_form.unit }}{{ row_form.unit.errors }}</td>
-                <td>{{ row_form.reference_range }}{{ row_form.reference_range.errors }}</td>
+                <td>{{ row_form.reference_range }}{{ row_form.reference_range.errors }}<br>{{ row_form.laboratory_flag.label_tag }} {{ row_form.laboratory_flag }}{{ row_form.laboratory_flag.errors }}</td>
                 <td><details {% if row_form.test_date.value or row_form.notes.value or row_form.result_kind.value or row_form.errors %}open{% endif %}>
                     <summary>Date / notes / classification</summary>
                     <p>{{ row_form.result_kind.label_tag }}{{ row_form.result_kind }}{{ row_form.result_kind.errors }}

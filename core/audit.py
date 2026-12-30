@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 from labs.structured_parser import derive, verify_structure
+from labs.reference_ranges import parse_reference
 from labs.unit_review import review_unit
 from labs.structured_schema_v1 import FIELDS
 from labs.structured_storage import require_unprocessed, unprocessed
@@ -18,7 +19,7 @@ EDITABLE = {
                          'medications', 'medications_as_of', 'underlying_conditions', 'conditions_as_of'),
     'labs.labreport': ('laboratory_name', 'report_number', 'report_date', 'notes',
                        'specimen', 'collection_time_text', 'received_time_text'),
-    'labs.labresult': ('test_date', 'value', 'unit', 'reference_range', 'notes', 'result_kind'),
+    'labs.labresult': ('test_date', 'value', 'unit', 'reference_range', 'laboratory_flag', 'notes', 'result_kind'),
 }
 
 
@@ -34,6 +35,10 @@ def snapshot(record):
             data.pop(name, None)
     if record._meta.label_lower == 'labs.labresult' and record.unit_review is None:
         data.pop('unit_review', None)
+    if record._meta.label_lower == 'labs.labresult' and record.reference_review is None:
+        data.pop('reference_review', None)
+        if not record.laboratory_flag:
+            data.pop('laboratory_flag', None)
     return json.loads(json.dumps(data, cls=DjangoJSONEncoder))
 
 
@@ -65,6 +70,9 @@ def create_record(record, actor):
         raise PermissionDenied
     if record._meta.label_lower == 'labs.labresult':
         require_unprocessed(record)
+        if record.reference_review is not None:
+            raise ValidationError('Reference review must be generated on the server.')
+        record.reference_review = parse_reference(record.reference_range)
         if record.unit_review is not None:
             raise ValidationError('Unit review must be generated on the server.')
         _derive_result(record)
@@ -107,6 +115,9 @@ def correct_record(model, pk, revision, values, reason, actor):
     if model._meta.label_lower == 'labs.labresult' and record.unit != before['unit']:
         record.unit_review = review_unit(record.lab_test, record.unit)
         updates.append('unit_review')
+    if model._meta.label_lower == 'labs.labresult' and record.reference_range != before['reference_range']:
+        record.reference_review = parse_reference(record.reference_range)
+        updates.append('reference_review')
     if rederive:
         _derive_result(record)
         updates.extend(FIELDS)

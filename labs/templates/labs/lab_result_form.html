@@ -56,7 +56,7 @@
         {% for field in form %}{{ field.as_hidden }}{% endfor %}
         <dl>
             <dt>Unit</dt><dd class="reported-text">{{ form.cleaned_data.unit|default:"—" }}{% include 'labs/_unit_review.html' with review=preview.unit_review only %}</dd>
-            <dt>Reference range</dt><dd class="reported-text">{{ form.cleaned_data.reference_range|default:"—" }}</dd>
+            <dt>Reference range</dt><dd class="reported-text">{{ form.cleaned_data.reference_range|default:"—" }}{% include 'labs/_reference.html' with flag=form.cleaned_data.laboratory_flag review=preview.reference_review position=preview.position only %}</dd>
             <dt>Notes</dt><dd class="reported-text">{{ form.cleaned_data.notes|default:"—" }}</dd>
         </dl>
         <button type="submit" name="action" value="edit">Back to edit</button>
