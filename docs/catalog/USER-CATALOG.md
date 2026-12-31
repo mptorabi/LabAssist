@@ -158,4 +158,4 @@ Iron-related measurements
 `IRON_SERUM`, `IRON_FERRITIN`, `IRON_TIBC`, `IRON_TRANSFERRIN`
 
 
-Sources for the new definitions: [expansion-sources.md](expansion-sources.md). The new panels are local groupings for data entry, not claims of standardized panel composition or clinical recommendations.
+Sources for the new definitions: the referenced `expansion-sources.md` is absent at `phase-7b4`. Treat expansion provenance as unverified until the source record is recovered and reviewed. The new panels are local groupings for data entry, not claims of standardized panel composition or clinical recommendations.

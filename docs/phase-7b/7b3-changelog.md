@@ -17,4 +17,4 @@ Base: 7B.2, master `425a1de` (PR #24).
 
 ## Upgrade and recovery
 
-Follow the [README](../../README.md#upgrade-from-7b2). No new dependency, catalogue import, permission or conversion rule. Back up SQLite with the server stopped. Rehearse on a disposable copy. If recovery is necessary, stop writes, preserve the failed copy and restore the pre-upgrade database and matching code together. Reconcile any later entries separately. Do not reverse the migration to preserve new flags or reviews.
+Follow the [upgrade guide](../upgrades.md#upgrade-from-7b2). No new dependency, catalogue import, permission or conversion rule. Back up SQLite with the server stopped. Rehearse on a disposable copy. If recovery is necessary, stop writes, preserve the failed copy and restore the pre-upgrade database and matching code together. Reconcile any later entries separately. Do not reverse the migration to preserve new flags or reviews.
