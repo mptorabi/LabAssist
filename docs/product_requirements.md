@@ -1,8 +1,15 @@
 # LabAssist Product Requirements
 
-The Phase 1 status and milestones below are historical. See the
-[Phase 6C overview](phase-6c/6c7-requirements.md) for subsequent changes to
-correction, PDF export, voiding, replacement and audit access.
+This document combines product goals with historical delivery records. The current baseline is `phase-7b4`; see the [roadmap](roadmap.md) for planned work.
+
+## Delivered through 7B.4
+
+- [Phase 6C](phase-6c/6c7-requirements.md) covers correction, PDF export, voiding, replacement and audit access.
+- [Phase 7A](phase-7a/7a8-requirements.md) separates structured review from source text. Earlier storage-only rules below describe intermediate releases, not the current write path.
+- [Units](phase-7b/7b1-data-contract.md) and [conversion](phase-7b/7b2-data-contract.md) support reviewed unit evidence and limited Hemoglobin display conversions, not general normalization.
+- [References](phase-7b/7b3-data-contract.md) separate laboratory flags from calculated positions. [Trends and export](phase-7b/7b4-data-contract.md) keep recorded data as the PDF default; calculations require explicit selection.
+
+These features do not imply clinical validation, comprehensive catalogue coverage or delivery of the [7C and 7D plans](phase-7-roadmap.md).
 
 ## Product goal
 
@@ -153,7 +160,7 @@ Photo or PDF extraction may be added later only if it can run offline.
 Extracted values, units, dates and patient associations must be
 reviewed and confirmed by the user before saving.
 
-## Current implementation
+## Historical snapshot — Phase 1
 
 Status is based on the repository reviewed at `42eddba` plus the phase 1 local
 foundation changes. This section describes implemented capabilities, not clinical
@@ -174,7 +181,7 @@ The pre-phase-1 baseline passed 326 Django tests. Current phase validation is
 recorded in [phase-1-validation.md](phase-1-validation.md); test counts are not a
 fixed requirement or a substitute for clinical/security review.
 
-Not yet implemented or incomplete:
+Not yet implemented or incomplete at Phase 1:
 
 - Complete reviewed catalogue coverage; user-facing entry of uncatalogued tests.
 - Full correction/voiding workflows and an audit trail identifying who changed what.
@@ -184,7 +191,7 @@ Not yet implemented or incomplete:
 - Automated backup scheduling and a built-in restore workflow.
 - Patient-level access partitioning and a network deployment profile.
 
-## Next implementation milestones
+## Original milestones after Phase 1 (historical)
 
 1. Validate the phase 1 local setup and backup/restore drill on Windows.
 2. Add attributable, auditable corrections to patient and report records.
